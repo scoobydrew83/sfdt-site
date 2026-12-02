@@ -67,5 +67,10 @@ tool calls, SFDT sandboxes AI invocations to **read-only tools** by default.
   `Bash`/`Write`/`Edit`. Callers may pass an explicit `allowedTools` to override.
 </Callout>
 
+Flows that work from commit history — AI changelog, release notes, and the deploy assistant's PR
+description — never grant the model `git` or `gh`. SFDT gathers the history itself and passes it
+in the prompt, because `git log`/`git diff` can write files (`--output`) and commit text is written
+by whoever authored the commits.
+
 This is part of SFDT's broader local-only, defense-in-depth posture — see
 [Security & privacy](/guides/security).
