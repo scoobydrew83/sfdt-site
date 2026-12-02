@@ -17,6 +17,23 @@ repository; this page summarizes recent highlights.
   [Extension `CHANGELOG.md`](https://github.com/scoobydrew83/sfdt/blob/main/extension/CHANGELOG.md)
 </Callout>
 
+## `@sfdt/cli` — 0.28.2
+
+Bundled-skill corrections and dependency security updates. No new commands, flags, MCP tools or
+config keys.
+
+- **[Bundled skills](/cli/skills):** `sf-deploy` now checks whether the target is a sandbox before
+  every deploy and asks for explicit confirmation before destructive changes or a rollback
+  against production. `sf-data` and `sf-scratch-org` warn before bulk delete and anonymous Apex.
+- **`sf-pmd-scan`** uses the correct Code Analyzer v5 rule selectors (`pmd`, `"1,2"`,
+  `pmd:Security`), and several other skills had factual fixes (coverage rules, test levels,
+  retired automation tools).
+- **Security:** patched `cross-spawn` (GHSA-ghv9-86vm-4v8m, critical), `minimatch`
+  (GHSA-cf2h-pxjq-68xw), `@hono/node-server` and `glob`. Production
+  `npm audit --audit-level=high --omit=dev` passes.
+- **Node support:** `inquirer` is held below 14.3.0, so installs keep working on every Node
+  version the CLI supports (≥ 22.15.0).
+
 ## `@sfdt/cli` — 0.28.1
 
 Fixes for the `callermap` probe. No new commands, flags, MCP tools or config keys.
