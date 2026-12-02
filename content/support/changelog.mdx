@@ -17,6 +17,20 @@ repository; this page summarizes recent highlights.
   [Extension `CHANGELOG.md`](https://github.com/scoobydrew83/sfdt/blob/main/extension/CHANGELOG.md)
 </Callout>
 
+## `@sfdt/cli` — 0.28.3
+
+Security release. No new commands, flags, MCP tools or config keys.
+
+- **AI changelog and release notes no longer give the model `git`.** `sfdt changelog generate`,
+  `sfdt release` and the matching dashboard routes gather the commit history themselves and pass
+  it in the prompt; the model keeps `Read` only. `git log` and `git diff` accept `--output=<file>`,
+  so the old grant let text in commit messages steer a file write. See
+  [AI across SFDT](/guides/ai-across-sfdt).
+- **The deploy assistant's "Create PR with Claude"** no longer grants the model `git` or `gh`.
+  The model drafts the PR body with no tools; the script shows it for confirmation, then pushes
+  and opens the PR itself.
+- **Dependencies:** `hono` 4.13.23 and `@hono/node-server` 2.1.11 (via the MCP SDK), `glob` 15.
+
 ## `@sfdt/cli` — 0.28.2
 
 Bundled-skill corrections and dependency security updates. No new commands, flags, MCP tools or
