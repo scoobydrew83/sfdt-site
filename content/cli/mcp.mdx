@@ -28,7 +28,6 @@ Configure it under the `mcp` key in `.sfdt/config.json`:
 ```json
 {
   "mcp": {
-    "enabled": true,
     "parking": {
       "enabled": true,
       "thresholdBytes": 50000,
@@ -63,6 +62,12 @@ export SFDT_MCP_PROJECT_ROOTS="/work/customer-a:/work/customer-b"
 
 Colon-separated absolute paths. The allowlist wins wherever it is set.
 
+<Callout type="info">
+  **Removed in 0.29.0:** the bundled Salesforce (DevOps Center) MCP client and the `mcp.enabled` /
+  `mcp.salesforce.*` keys. A config that still sets them keeps loading; sfdt ignores the keys and
+  prints a warning naming them. The `sfdt mcp` server and `mcp.parking.*` are unchanged.
+</Callout>
+
 Two details worth knowing:
 
 - Being "inside a project" is decided by **finding** the project, not by whether its configuration
@@ -93,10 +98,10 @@ Two details worth knowing:
 | Tool | Arguments |
 |---|---|
 | `sfdt_preflight` | `strict` (boolean, optional) |
-| `sfdt_validate` | `targetOrg` (required), `manifest`, `testLevel`, `testClasses` |
+| `sfdt_validate` | `targetOrg` (required), `manifest`, `testLevel`, `testClasses` — runs `sf project deploy validate` (check-only, nothing is deployed) and returns `validated` and the validation `jobId` (for `sfdt_quick_deploy`) next to `exitCode`, `stdout` and `stderr`. Preflight is not run; call `sfdt_preflight` first. |
 | `sfdt_manifest_from_git` | `base` (default `main`), `head` (default `HEAD`), `package`, `name` — build `package.xml` + `destructiveChanges.xml` from a git diff. Read-only. |
 
-### Deployment & rollback (safety-gated)
+### Deployment & redeploy (safety-gated)
 
 <Callout type="error">
   Modifying operations require `confirmExecution: true` as an explicit safety gate. Omit it (or
@@ -122,7 +127,7 @@ Two details worth knowing:
 |---|---|
 | `sfdt_deploy` | `targetOrg` (req), `manifest`, `testLevel`, `testClasses`, `destructiveTiming`, `smart`, `deltaBase`, `deltaHead`, `dryRun`, `confirmExecution` |
 | `sfdt_quick_deploy` | `validationJobId` (req), `targetOrg` (req), `confirmExecution` (req) |
-| `sfdt_rollback` | `confirmExecution` (req) |
+| `sfdt_rollback` | `org`, `manifest`, `confirmOrg`, `confirmExecution` (req) — redeploy previous manifest: deploys an archived `package.xml`; it does not restore earlier content and does not undo later deploys. A production org needs `confirmOrg` set to the org alias (an org not listed as a sandbox or scratch org, or whose status cannot be read, counts as production). |
 | `sfdt_retrofit` | `source` (req), `target`, `metadata`, `execute`; real deploys require `confirmExecution` |
 | `sfdt_release` | `version`, `package` (default `all`), `name`, `confirmExecution` (req) — builds the release manifest + notes and writes artifacts to the repo |
 
@@ -131,13 +136,18 @@ Two details worth knowing:
   real deploy still does. See [Smart Deploy](/cli/smart-deploy).
 </Callout>
 
+<Callout type="warning">
+  **`testLevel` on `sfdt_validate` and `sfdt_deploy`:** `RunRelevantTests` is Beta, and Salesforce
+  material advises against it in production pipelines. Prefer `RunLocalTests` for production.
+</Callout>
+
 ### Analysis & observe
 
 | Tool | Arguments |
 |---|---|
 | `sfdt_drift` | `org` (optional) |
 | `sfdt_compare` | `source` (req), `target` (req) |
-| `sfdt_quality` | `generateStubs`, `fixPlan`, `apexGuru` (org-side ApexGuru check only; license-gated, degrades to skipped), `org` (target for `apexGuru`) |
+| `sfdt_quality` | `generateStubs` (**deprecated**, removed in a future release; still works and the result carries a `deprecationNotice`), `fixPlan`, `apexGuru` (org-side ApexGuru check only; license-gated, degrades to skipped), `org` (target for `apexGuru`) |
 | `sfdt_logs` | `type` — `preflight` \| `drift` \| `deploy` \| `rollback` \| `quality` |
 | `sfdt_coverage` | `org` (optional) — org-wide + per-class Apex coverage. Read-only. |
 | `sfdt_scan` | `org` (optional) — full metadata inventory of the org. Read-only. |
@@ -173,10 +183,16 @@ and `sfdt_scratch_pool` with `action: "status"` are read-only and need no gate.
 
 | Tool | Arguments |
 |---|---|
-| `sfdt_audit` | `check` — any [audit check id](/cli/commands/org-health#sfdt-audit) or `all`. Includes `inactive-flows`, `unused-permsets`, `connected-apps`, `field-descriptions`, `apex-unreferenced`, `lint-access`, `inactive-validations`, `inactive-workflows`, `lint-access-fields`. `index` (boolean) — also run the monitor checks and return the [AI-Readiness Index evidence](/cli/commands/org-health#ai-readiness-index-evidence) instead (overrides `check`) |
+| `sfdt_audit` | `check` — any [audit check id](/cli/commands/org-health#sfdt-audit) or `all`. Includes `inactive-flows`, `unused-permsets`, `connected-apps`, `field-descriptions`, `apex-unreferenced`, `lint-access`, `inactive-validations`, `inactive-workflows`, `lint-access-fields`, `oauth-flows`. `check: "retirements"` runs the retirement radar (dated Salesforce retirements with exposure and days left for the org and the repository CI config). `index` (boolean) — also run the monitor checks and return the [AI-Readiness Index evidence](/cli/commands/org-health#ai-readiness-index-evidence) instead (overrides `check`) |
 | `sfdt_monitor` | `check` — `limits`, `errors`, `health`, `backup`, `org-info`, `deploy-history`, `deprecated-api`, `flow-errors`, or `all` |
-| `sfdt_notify` | Push the latest audit/monitor snapshot to configured channels (`type`: `audit` \| `monitor`) |
-| `sfdt_pr_comment` | `type` (`audit` \| `monitor`), `pr` (a PR **number** in the current repository — a URL is refused, since a URL names a repository too), `confirmExecution` (req) — post the latest snapshot as a PR comment. The body is redacted before it leaves the machine. |
+| `sfdt_notify` | `type` (`audit` \| `monitor`), `confirmExecution` (req) — send the latest snapshot to configured channels. Returns the [`sfdt notify snapshot --json`](/cli/notifications) result: channels `attempted`, `sent`, and `failed` (each with a classified reason that never echoes channel secrets). |
+| `sfdt_pr_comment` | `type` (`audit` \| `monitor` \| `deploy` \| `test` \| `coverage` \| `quality`), `pr` (a PR **number** in the current repository — a URL is refused, since a URL names a repository too), `confirmExecution` (req) — post the latest result as one PR comment per type, updated on each run. The body is redacted before it leaves the machine. |
+
+<Callout type="warning">
+  **Since 0.29.0 `sfdt_notify` requires `confirmExecution: true`.** It sends an org snapshot to
+  external channels, so without the flag it returns an error and nothing is sent. It now returns
+  the `sfdt notify snapshot --json` envelope instead of raw `{ exitCode, stdout, stderr }`.
+</Callout>
 
 ### Context budget governance
 
@@ -203,7 +219,8 @@ full payload to `.sfdt/cache/parked/<uuid>.json` and returns a lightweight envel
 
 <Callout type="info">
   The envelope carries SEP-2549 cache metadata — `ttlMs` + `cacheScope` (replacing the older
-  `expiresAt`) — aligned with the MCP 2026-07-28 release candidate. Treat `ttlMs` as relative to
+  `expiresAt`) — aligned with the MCP 2026-07-28 release candidate (the pinned SDK, `~1.32.1`, predates the RC, so
+  protocol-level negotiation is unchanged). Treat `ttlMs` as relative to
   when you received the envelope. Retrieve the full payload with `sfdt_get_parked_result`.
 </Callout>
 
@@ -216,6 +233,15 @@ sfdt mcp cleanup
 ## Client setup
 
 ### Claude Code
+
+Register the server with `claude mcp add` (add `--scope project` to write it to the project's
+`.mcp.json`, or `--scope user` for all projects):
+
+```bash
+claude mcp add sfdt -- node /absolute/path/to/sfdt/bin/sfdt.js mcp start
+```
+
+Or put this entry in the project's `.mcp.json`:
 
 ```json
 {

@@ -17,6 +17,47 @@ repository; this page summarizes recent highlights.
   [Extension `CHANGELOG.md`](https://github.com/scoobydrew83/sfdt/blob/main/extension/CHANGELOG.md)
 </Callout>
 
+## `@sfdt/cli` — 0.29.0
+
+Brings sfdt in line with the Salesforce platform at the end of 2026, and starts three
+deprecations. Before you upgrade:
+
+- **Unattended rollbacks against production now fail** until they pass `--confirm-org <alias>`.
+  `sfdt rollback` is now described as what it does: it redeploys a previous manifest.
+- **The MCP tool `sfdt_notify` requires `confirmExecution: true`.** See [MCP server](/cli/mcp).
+- **`sfdt ci init` generates JWT sign-in by default.** Pipelines you already generated are not
+  touched; `--auth sfdx-url` still works and warns. New `sfdt ci doctor` checks a pipeline's
+  stored sign-in. See [CI authentication](/cli/ci-authentication).
+- **PR comments are one sticky comment per type,** now on GitHub, GitLab, Azure DevOps and
+  Bitbucket; `--no-sticky` restores the old behaviour. New `sfdt quality --gate` fails only on new
+  violations.
+- **Pipelines that passed on output sfdt could not read can now fail:** `sfdt_validate` and
+  `SFDT_DRY_RUN` really validate, `sfdt agent-test` grades the parsed result, and drift, smoke and
+  preflight read their results.
+- **New audits:** `sfdt audit oauth-flows` and `sfdt audit retirements` (`--fail-within <days>`).
+  See [Org health commands](/cli/commands/org-health).
+- **Deprecated (still working):** `sfdt deploy --managed`, the legacy test tools
+  (`test --legacy`, `test --analyze`, `quality --tests`, `quality --generate-stubs`) and the
+  [plugin system](/cli/plugins). They will be removed in a future release.
+- `sfdt events tail` sends a real access token again, but subscribing against a real org still
+  fails; that fix is still to come.
+
+## `@sfdt/extension` — 0.18.0
+
+- The API version follows the org instead of a fixed v62.0; Flow Quality and Flow Health Check
+  measure against the org's version.
+- The Apex Test Runner is labelled as superseded by Web Console. It still works and will be
+  removed in a future release.
+
+## `sfdt.sfdt-devtools` (VS Code) — 0.7.2
+
+- The org tint keeps your own workspace colours: only the keys the extension wrote are removed.
+- The Rollback command is described as "Redeploy previous manifest".
+
+## `@sfdt/cli` — 0.28.4
+
+Dependency maintenance release. No new commands, flags, MCP tools or config keys.
+
 ## `@sfdt/cli` — 0.28.3
 
 Security release. No new commands, flags, MCP tools or config keys.

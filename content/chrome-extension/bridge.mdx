@@ -89,6 +89,12 @@ Request kinds include `ping`, `version`, `deploy`, `rollback`, `quality`, `quali
 `ai`, `scan`, `compare`, `drift`, `org-health`, `telemetry.snapshot`, `manifest.discover`, and
 `manifest.render`.
 
+<Callout type="info">
+  The `drift` kind (the Drift Check tool) returns components and a status only with `@sfdt/cli`
+  0.29.0 or later, where it was fixed; the protocol itself is unchanged. Extension 0.18.0 works
+  with `@sfdt/cli` 0.27.0 or later.
+</Callout>
+
 ## Verifying the connection
 
 ```bash

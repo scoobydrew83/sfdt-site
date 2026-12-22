@@ -63,30 +63,38 @@ smart test selection apply.
 
 ## PR comments
 
-`sfdt pr comment` posts results to the current pull request via the GitHub CLI (`gh`). It renders
-the latest audit/monitor snapshot to markdown, or posts inline text / a file.
+`sfdt pr comment` posts results to the current pull request or merge request on GitHub, GitLab,
+Azure DevOps or Bitbucket Cloud. It renders the latest audit, monitor, deploy, test, coverage or
+quality result to markdown, or posts inline text / a file. A `--type` comment is **sticky**: the
+next run updates the same comment instead of adding another (since 0.29.0).
 
 ```bash
 sfdt pr comment --type monitor          # post the latest monitor snapshot
 sfdt pr comment --type audit
+sfdt pr comment --type quality          # the latest `sfdt quality --gate` result
 sfdt pr comment --body "Deployed to UAT ✅"
 sfdt pr comment --file notes.md --pr 42
 ```
 
 | Flag | Notes |
 |---|---|
-| `--type audit\|monitor` | Render the latest snapshot (default `monitor`) |
+| `--type <type>` | Render the latest result: `monitor`, `audit`, `deploy`, `test`, `coverage` or `quality` (default `monitor`) |
 | `--body <text>` | Post inline text instead of a snapshot |
 | `--file <path>` | Post a file's contents |
-| `--pr <id>` | Target PR number/URL (defaults to the current branch PR) |
+| `--pr <id>` | Target PR / merge request number (defaults to the current branch PR, or the CI job's own) |
+| `--host <name>` | `github`, `gitlab`, `azure` or `bitbucket` (default: detected from the CI job, else GitHub via `gh`) |
+| `--sticky-key <key>` | Keep one comment for this key and update it on the next run (default for `--type`: the type) |
+| `--no-sticky` | Always add a new comment |
 | `--json` | Machine-readable result |
 
 `sfdt deploy --smart --pr-comment` automatically decorates the PR with the delta summary and
-deploy outcome.
+deploy outcome, as one sticky comment.
 
 <Callout type="warning">
-  Requires the GitHub CLI (`gh`) installed and authenticated (`gh auth login`), and `GITHUB_TOKEN`
-  in CI.
+  Credentials by host: GitHub needs the GitHub CLI (`gh`) authenticated (`gh auth login`, or
+  `GH_TOKEN` in CI); GitLab needs `SFDT_GITLAB_TOKEN` (`CI_JOB_TOKEN` cannot write notes); Azure
+  DevOps uses the job's `System.AccessToken`; Bitbucket Cloud needs `SFDT_BITBUCKET_TOKEN`. Only a
+  comment the posting identity wrote is ever updated. See [`sfdt pr`](/cli/commands/core#sfdt-pr).
 </Callout>
 
 <Callout type="info">

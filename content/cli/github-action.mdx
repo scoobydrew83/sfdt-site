@@ -49,6 +49,13 @@ optionally authenticates the org.
     org-alias: ci
 ```
 
+<Callout type="info">
+  An auth URL stores a refresh token, which can stop working once Refresh Token Rotation rotates
+  it. `sfdt ci init` generates JWT sign-in by default and warns when you choose `sfdx-url`; prefer
+  `auth-method: jwt` (below) for new workflows. `sfdt ci doctor` checks that a stored secret still
+  signs in — see [CI Authentication](/cli/ci-authentication).
+</Callout>
+
 ## Example — JWT release deploy
 
 ```yaml

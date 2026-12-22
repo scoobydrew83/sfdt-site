@@ -85,6 +85,16 @@ End-to-end local diagnostic. Two check groups run by default:
 - **Environment** — `sf`, `node`, and `git` are present; `.sfdt/` config is valid; the
   configured AI provider is reachable (when enabled); and the default org is reachable
   (always run, but warn-only — it never fails the command and is bounded by a timeout).
+- **Salesforce CLI capabilities** (since 0.29.0, part of the environment group) — probes the `sf`
+  capabilities sfdt relies on (`sf org auth show-access-token`, `sf agent test run`, and the Code
+  Analyzer v5 plugin) by listing what `sf` offers, without installing or running anything, and
+  warns with the fix when one is missing. It also warns when the running Node.js is below or
+  outside the Salesforce CLI's own range (22.20 on the 22 line, 24.5 on the 24 line; a version
+  between the supported lines, such as 23.x, is reported as outside the range), which sfdt's own
+  22.15 floor does not catch. When `sf` itself misbehaves, doctor points you to `sf doctor` rather
+  than duplicating its checks. The `sf` listings deliver their result within the org check's
+  five-second budget and report a timeout as a warning, so doctor no longer hangs on a slow CLI.
+  All of these are warnings; none fails the command.
 - **Extension stack** — bridge reachable, native host registered, kill-switch readable,
   telemetry snapshot present.
 
@@ -106,6 +116,10 @@ sfdt doctor --json          # CI-friendly structured output
 | `--org <alias>` | Org alias for the connectivity check (default: config `defaultOrg`) |
 | `--json` | CI-friendly structured output |
 | `--port <n>` | Bridge port if not the default |
+
+A `.sfdt/config.json` that still sets the removed `mcp.enabled` or `mcp.salesforce` keys keeps
+loading; the config loader (so doctor too, like every command) prints a warning naming them. See
+[Configuration](/cli/configuration#mcp).
 
 ---
 
@@ -136,8 +150,17 @@ sfdt plugin create my-plugin --description "My custom command" --author "you@exa
 
 | Option | Description |
 |---|---|
-| `--description <desc>` | Plugin description |
-| `--author <author>` | Plugin author |
+| `-d, --description <desc>` | Plugin description |
+| `-a, --author <author>` | Plugin author |
+
+<Callout type="warning">
+  **Deprecated (since 0.29.0).** The sfdt plugin system is deprecated and will be removed in a
+  future release. Nothing is removed yet: `sfdt plugin create` still scaffolds and plugins still
+  load; it prints one notice per run on stderr. Build an sf plugin instead: scaffold it with
+  `sf dev generate plugin` and install it for local use with `sf plugins link`. sf plugins are
+  installed per user, not per project, so CI must install or link the plugin and add it first with
+  `sf plugins trust allowlist add --name <npm-package-name>`. See [Plugins](/cli/plugins).
+</Callout>
 
 ---
 

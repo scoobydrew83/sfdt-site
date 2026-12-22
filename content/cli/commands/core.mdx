@@ -45,7 +45,6 @@ streams to your terminal with full TTY passthrough (spinner, colors, interactive
 
 ```bash
 sfdt deploy
-sfdt deploy --managed
 sfdt deploy --skip-preflight
 sfdt deploy --source-dir force-app/feature-a   # deploy a folder directly (no manifest)
 sfdt deploy --tag --create-pr --notify         # tag, open a PR, and notify after a successful deploy
@@ -53,9 +52,9 @@ sfdt deploy --tag --create-pr --notify         # tag, open a PR, and notify afte
 
 | Option | Description |
 |---|---|
-| `--managed` | Use the managed-package deploy path (namespace + version locking) |
+| `--managed` | **Deprecated** (removed in a future release; use `sfdt deploy` or `sfdt deploy --smart`). Uses the older `deploy-manager.sh` deploy path instead of `deployment-assistant.sh` |
 | `--skip-preflight` | Skip the preflight validation step |
-| `--dry-run` | Show what would run without making changes |
+| `--dry-run` | Show what would run without making changes (smart mode: validate only) |
 | `--source-dir <path>` | Deploy a source directory directly instead of a manifest |
 | `--org <alias>` | Target org (defaults to `config.defaultOrg`) |
 | `--tag` | Tag the release in git (`v<version>`) after a successful deploy. Interactive runs pre-select "tag after deployment"; CI runs tag and push automatically. |
@@ -68,6 +67,28 @@ sfdt deploy --tag --create-pr --notify         # tag, open a PR, and notify afte
   `--notify` now also works with `--smart` (see [Smart Deploy](/cli/smart-deploy#notifications));
   with `--managed` or `--source-dir` it still prints a warning.
 </Callout>
+
+<Callout type="warning">
+  **`--managed` is deprecated.** It prints a notice and still runs. It will be removed in a future
+  release. Use `sfdt deploy` for the standard manifest deploy, or `sfdt deploy --smart` for a delta
+  deploy.
+</Callout>
+
+### Dry runs and validation
+
+`SFDT_DRY_RUN=true` in the environment (the MCP `sfdt_validate` tool and the dashboard's validate
+set it) means `sfdt deploy` deploys nothing:
+
+- The non-interactive manifest flow and `--source-dir` run `sf project deploy validate`
+  (check-only) instead, and report "Validation completed" or "Validation failed".
+- `--smart` validates, as with `--dry-run`. A smart delta that needs no tests (`NoTestRun`) is
+  checked with `sf project deploy start --dry-run --test-level NoTestRun`, because
+  `sf project deploy validate` does not accept `NoTestRun`.
+- `--managed` and the interactive menu refuse to run.
+
+`true`, `1` and `yes` are a dry run; unset, `false`, `0` and `no` are not, in any letter case. Any
+other value (a typo such as `ture`) stops `sfdt deploy` with a message before preflight, a script
+or `sf` runs, so it is never read as "deploy". `sfdt rollback` does not read this variable.
 
 <Callout type="info">
   **Manifest auto-detection.** The interactive picker (and non-interactive auto-select) offers any
@@ -104,7 +125,11 @@ sfdt preflight --strict
 **What it checks** (controlled by `deployment.preflight.*` in config):
 
 - Branch-naming conventions
-- Apex-test presence
+- Apex tests and org-wide coverage: with `enforceTests` on, preflight runs
+  `sf apex run test --test-level RunLocalTests --code-coverage` against `defaultOrg` and compares
+  the org-wide coverage with `deployment.coverageThreshold` (default 75). The coverage figure is
+  read from the real result; a run that reports no coverage figure is a warning, not 0%, and
+  output that is not JSON is recorded as a failed test run with `sf`'s stderr shown.
 - `CHANGELOG.md` has unreleased content
 
 Set the `enforce*` flags in config to turn warnings into hard failures.
@@ -113,19 +138,50 @@ Set the `enforce*` flags in config to turn warnings into hard failures.
 
 ## `sfdt rollback`
 
-Rolls back a deployment to a target org. By default it backs up the org's current state first
-(`deployment.backupBeforeRollback`, default `true`).
+Redeploy previous manifest: deploys an archived `package.xml` from `<manifestDir>/deployed/` to a
+target org. The command keeps its name, but it does **not** restore earlier content and does
+**not** undo later deploys: a manifest only names components, so the org receives the project's
+current source for them, and anything deployed since stays.
 
 ```bash
 sfdt rollback
 sfdt rollback --org staging
+sfdt rollback --manifest manifest/release/deployed/package-1.0.xml
+sfdt rollback --org prod --confirm-org prod    # non-interactive production
 ```
 
 | Option | Description |
 |---|---|
 | `--org <alias>` | Target org (defaults to `config.defaultOrg`) |
-| `--dry-run` | Preview the rollback |
+| `--manifest <path>` | Redeploy this archived manifest instead of the previous one |
+| `--confirm-org <alias>` | Required for a non-interactive redeploy to production: repeat the org alias |
+| `--dry-run` | Show what would be executed without running |
 | `--json` | Structured output |
+
+<Callout type="warning">
+  **Unattended rollbacks against production need `--confirm-org`.** A non-interactive run against
+  production refuses (exit `1`) unless `--confirm-org` repeats the target org alias. Sandbox status
+  is read from `sf org list --json`: sandboxes and scratch orgs need no confirmation, and an org
+  that is not listed as one, or whose type cannot be read, counts as production. An interactive run
+  still asks `Redeploy this manifest? (y/N)`.
+</Callout>
+
+**Which manifest.** Candidates are the `*.xml` files under `deployed/`, ordered by deploy time (the
+commit time that archived each file), not by a version sort of their names. Files with the same
+deploy time, as in a shallow clone, are ordered by version (`package-1.9.xml` before
+`package-1.9.1.xml` before `package-1.10.xml`). Non-interactive runs pick the second newest; name
+one with `--manifest` to choose. `*-destructiveChanges.xml` files are never offered, and a
+destructive-changes file named with `--manifest` is refused.
+
+**Tests.** The redeploy always passes an explicit `--test-level`: `NoTestRun` for a sandbox or
+scratch org, `RunLocalTests` for anything else (production, or an org whose type cannot be read).
+
+**Backup.** By default it first retrieves the org's current copy of the manifest's components
+(`deployment.backupBeforeRollback`, default `true`).
+
+`--manifest` and `--confirm-org` reach the rollback script as `SFDT_ROLLBACK_MANIFEST` and
+`SFDT_CONFIRM_ORG`. They are set per run from the flags only; a value exported in your shell or CI
+environment is ignored.
 
 ---
 
@@ -143,6 +199,12 @@ sfdt smoke --org production
 |---|---|
 | `--org <alias>` | Target org (defaults to `config.defaultOrg`) |
 | `--dry-run` | Preview |
+
+It runs the Apex test classes named in `SFDT_SMOKE_TESTS` or `smokeTests.testClasses` with
+`sf apex run test --json` and records each test by its `FullName` and `Outcome` (a failing test
+shows its `Message`). The classes in `deployment.keyClasses` are checked against
+`sf org list metadata --metadata-type ApexClass`; when that list cannot be read, the run fails as
+**Key class check** instead of reporting every class missing.
 
 ---
 
@@ -179,24 +241,32 @@ See the [Production Release workflow](/cli/workflows/production-release) for the
 
 Generates ready-to-use CI/CD pipeline templates for GitHub, GitLab, Azure DevOps, or Bitbucket —
 four workflow types: scheduled org **monitoring**, PR **smart-deploy validation**, approval-gated
-**release** deploys, and **scratch-org CI**. One subcommand: `init`.
+**release** deploys, and **scratch-org CI**. Two subcommands: `init` generates a pipeline, and
+`doctor` checks the sign-in a pipeline depends on.
 
 ```bash
 sfdt ci init --provider github --type monitor --cron "0 6 * * *"
-sfdt ci init --provider gitlab --type deploy --org uat --auth jwt
+sfdt ci init --provider gitlab --type deploy --org uat --pr-comment
 sfdt ci init --provider github --type release --branch main --environment production
 sfdt ci init --provider bitbucket --type deploy --print
+sfdt ci doctor --auth jwt --cert certs/server.crt
 ```
 
 Key options: `--provider github|gitlab|azure|bitbucket` (required), `--type
-monitor|deploy|release|scratch`, `--auth sfdx-url|jwt`, `--runner npx|docker|action`, plus
-per-type flags (`--cron`, `--org`, `--branch`, `--environment`, `--delta-base`,
-`--definition-file`, `--node`) and output control (`--out`, `--print`, `--force`, `--json`).
+monitor|deploy|release|scratch`, `--auth jwt|sfdx-url` (default `jwt`), `--runner
+npx|docker|action`, plus per-type flags (`--cron`, `--org`, `--branch`, `--environment`,
+`--delta-base`, `--definition-file`, `--snapshot`, `--pr-comment`, `--code-analyzer-action`,
+`--node`) and output control (`--out`, `--print`, `--force`, `--json`).
+
+Generated pipelines sign in with the JWT bearer flow by default. `--auth sfdx-url` still works but
+warns that a stored auth URL can stop working under Refresh Token Rotation. Pipelines you already
+generated are not touched.
 
 The full flag reference, workflow-type breakdown, approval gating per provider, and required
 secrets live on the [CI/CD Integration](/cli/ci-cd#generating-a-pipeline--sfdt-ci-init) page; org
 authentication for the generated pipelines is covered in
-[CI Authentication](/cli/ci-authentication).
+[CI Authentication](/cli/ci-authentication). `sfdt ci doctor` (checks, flags and exit code) is
+covered on the same [CI/CD Integration](/cli/ci-cd#checking-the-ci-sign-in--sfdt-ci-doctor) page.
 
 <Callout type="info">
   `sfdt monitor schedule --provider <name>` is a thin alias for `sfdt ci init --type monitor`.
@@ -206,30 +276,55 @@ authentication for the generated pipelines is covered in
 
 ## `sfdt pr`
 
-Pull-request helpers. One subcommand: `comment` — posts a comment to the current PR via the
-GitHub CLI (`gh`), rendering the latest audit/monitor snapshot to markdown, or posting inline
-text / a file.
+Pull-request helpers. One subcommand: `comment` — posts a comment to the current pull request
+(merge request on GitLab), rendering the latest saved result to markdown, or posting inline text /
+a file. It works on the four git hosts `sfdt ci init` supports: GitHub through the GitHub CLI
+(`gh`), and GitLab, Azure DevOps and Bitbucket Cloud through their REST APIs from inside a CI job.
 
 ```bash
 sfdt pr comment --type monitor          # post the latest monitor snapshot
 sfdt pr comment --type audit
+sfdt pr comment --type deploy           # after sfdt deploy --smart
+sfdt pr comment --type test             # after sfdt test
+sfdt pr comment --type coverage         # after sfdt coverage
+sfdt pr comment --type quality          # after sfdt quality --gate
 sfdt pr comment --body "Deployed to UAT"
-sfdt pr comment --file notes.md --pr 42
+sfdt pr comment --file notes.md --pr 42 --sticky-key release-notes
 ```
 
 | Option | Description |
 |---|---|
-| `--type <type>` | Render the latest snapshot: `audit` \| `monitor` (default `monitor`) |
+| `--type <type>` | Render the latest result: `monitor` (default) \| `audit` \| `deploy` \| `test` \| `coverage` \| `quality` |
 | `--body <text>` | Post this inline text instead of a snapshot |
 | `--file <path>` | Post the contents of this file (relative to project root) |
-| `--pr <id>` | Target PR number or URL (defaults to the current branch PR) |
+| `--pr <id>` | Target PR / merge request number (defaults to the current branch PR, or the CI job's own) |
+| `--host <name>` | `github` \| `gitlab` \| `azure` \| `bitbucket` (default: detected from the CI job, else `github` via `gh`) |
+| `--sticky-key <key>` | Keep one comment for this key: update it on the next run instead of adding one (default for `--type`: the type) |
+| `--no-sticky` | Always add a new comment |
 | `--json` | Structured output |
 
-Snapshot mode reads `logs/audit-latest.json` / `logs/monitor-latest.json` — run
-`sfdt audit all` / `sfdt monitor all` first. `sfdt deploy --smart --pr-comment` decorates the PR
-with the delta summary and deploy outcome automatically.
+Each `--type` reads what the matching command saved: `logs/monitor-latest.json` /
+`logs/audit-latest.json` (run `sfdt monitor all` / `sfdt audit all` first),
+`logs/deploy-summary-latest.json` (every `sfdt deploy --smart` run), the newest
+`sf apex run test --json` result under `logs/test-results/` (`sfdt test`),
+`logs/coverage-latest.json` (`sfdt coverage`) and `logs/quality-gate-latest.json`
+(`sfdt quality --gate`).
 
-<Callout type="warning">
-  Requires the GitHub CLI (`gh`) installed and authenticated (`gh auth login`; `GITHUB_TOKEN` in
-  CI). See [Retrofit & PR Comments](/cli/retrofit#pr-comments) for the workflow context.
+**One sticky comment per type.** A `--type` comment carries a hidden marker, and the next run
+updates that comment instead of adding a new one. `--body` and `--file` add a new comment unless you
+pass `--sticky-key <key>`; `--no-sticky` restores one new comment per run. Only a comment written by
+the identity that is posting is ever updated. `sfdt deploy --smart --pr-comment` decorates the PR
+with the delta summary and deploy outcome, and is sticky in the same way.
+
+| Host | Credential (read from the environment by name) |
+|---|---|
+| GitHub | `gh` installed and authenticated (`gh auth login`; `GH_TOKEN` in Actions) |
+| GitLab | `SFDT_GITLAB_TOKEN`: a project or group access token with the `api` scope (`CI_JOB_TOKEN` cannot post merge request notes) |
+| Azure DevOps | the job's `System.AccessToken`, mapped into the step as `SYSTEM_ACCESSTOKEN: $(System.AccessToken)`; the build service needs "Contribute to pull requests" |
+| Bitbucket Cloud | `SFDT_BITBUCKET_TOKEN`: a repository access token with pull request write scope |
+
+<Callout type="info">
+  See [Retrofit & PR Comments](/cli/retrofit#pr-comments) for the workflow context, and
+  `sfdt ci init --type deploy --pr-comment` to generate a pipeline that posts its validation result
+  with the token wiring each provider needs.
 </Callout>

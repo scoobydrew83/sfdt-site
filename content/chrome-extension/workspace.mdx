@@ -106,11 +106,11 @@ rebuilding every tool's session. This is the `org-switcher` feature.
 | `deploy-status` | Recent Tooling `DeployRequest` rows — status, who, start/finish, component and test counts, validate vs deploy. Auto-refresh while any are in-flight; click a failed deploy for SOAP component errors. Warns (does not error) if the org rejects the query |
 | `field-creator` | Bulk-create custom fields |
 | `data-import` | CSV data import wizard |
-| `apex-test-runner` | Run Apex tests (`runTestsAsynchronous`) and view pass/fail results inline — no bridge needed |
+| `apex-test-runner` | Run Apex tests (`runTestsAsynchronous`) and view pass/fail results inline — no bridge needed. **Superseded by [Web Console](https://developer.salesforce.com/docs/platform/webconsole/guide/webconsole-apex-tests.html)**, which can run a single method, a class or all tests; this tool still works and will be removed in a future release |
 | `apex-coverage` | Org-wide and per-class Apex code coverage, with deploy-threshold bands |
 | `dependency-explorer` | "What references this / what does this reference" via `MetadataComponentDependency`, for Apex, Flows, fields, pages, and LWC |
-| `flow-quality` | Scores a Flow's quality — fetches the Flow's Metadata (Tooling) and runs `@sfdt/flow-core` in-browser; no bridge needed |
-| `drift-check` 🔌 | Metadata drift via the bridge — returns the latest `sfdt drift` snapshot by default, or runs it live with the "Run live" checkbox; filtered by component |
+| `flow-quality` | Scores a Flow's quality — fetches the Flow's Metadata (Tooling) and runs `@sfdt/flow-core` in-browser; no bridge needed. A flow's API version is measured against the org's version |
+| `drift-check` 🔌 | Metadata drift via the bridge — returns the latest `sfdt drift` snapshot by default, or runs it live with the "Run live" checkbox; filtered by component. Components and a status come back only with `@sfdt/cli` 0.29.0 or later |
 | `quality-results` 🔌 | The last [`sfdt quality`](/cli/commands/testing-quality) run as a per-file issue list — severity, line, rule id, message, and engine attribution (pmd, eslint, …), grouped by file worst-first and filterable by severity and engine. Files that map to a Setup component get **Open in Setup**; a skipped scan is reported as skipped, never as a pass |
 | `metadata-scan` 🔌 | Live metadata inventory via the bridge (same as `sfdt scan`) |
 | `org-compare` 🔌 | Live org-vs-org / org-vs-local metadata comparison via the bridge (same as `sfdt compare`) |

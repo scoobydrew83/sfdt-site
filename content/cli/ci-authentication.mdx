@@ -13,12 +13,17 @@ monitor, validate, or deploy. sfdt supports two methods, selected with `--auth` 
 
 | Method | Secret(s) | Best for |
 |---|---|---|
-| `sfdx-url` (default) | one auth URL containing a refresh token | fast setup, sandboxes, low-ceremony teams |
-| `jwt` | connected app + private key | production, long-lived automation, instant revocation |
+| `jwt` (default) | connected app + private key | production, long-lived automation, instant revocation |
+| `sfdx-url` | one auth URL containing a refresh token | fast setup, sandboxes, low-ceremony teams — `sfdt ci init` warns when it generates one |
 
 Both methods end in the same place: an authenticated `sf` CLI session aliased to your org, which
 every subsequent `sfdt` command uses. The generated workflow files document their required
 secrets in a header comment.
+
+With neither `--auth` nor `ci.authMethod` set, `sfdt ci init` generates the JWT flow, and
+`sfdt init` writes `"ci": { "authMethod": "jwt" }`. A project whose config already says
+`"sfdx-url"` keeps it, and pipelines you already generated are not touched. To check that a
+pipeline's stored secret still signs in, run [`sfdt ci doctor`](/cli/ci-cd#checking-the-ci-sign-in--sfdt-ci-doctor).
 
 <Callout type="info">
   Whichever method you choose, authenticate as a **dedicated integration user** with the minimum
@@ -69,6 +74,16 @@ out of the job output.
 the connected app's token policies — it can be expired by admin revocation, policy changes, or
 user deactivation, and "rotation" means re-generating and re-pasting the URL. For production
 pipelines, prefer JWT.
+
+<Callout type="warning">
+  **Refresh Token Rotation.** If the connected app or external client app that issued the auth URL
+  uses Refresh Token Rotation, which Salesforce enforces for new apps that use refresh tokens, the
+  stored token can stop working once it rotates, and the pipeline then fails to sign in.
+  `sfdt ci init --auth sfdx-url` still works, but prints this warning and writes it into the
+  generated file's header. It warns and does not refuse: whether rotation invalidates a stored auth
+  URL in practice is not yet confirmed. `sfdt ci doctor` flags an `SFDX_AUTH_URL` secret the same
+  way.
+</Callout>
 
 ## JWT bearer flow (`--auth jwt`)
 
@@ -169,6 +184,15 @@ deletes it — pass or fail.
 No secrets are needed for the scratch org itself; its auth is created and destroyed within the
 job.
 
+**Dev Hubs authorised through an External Client App.** Scratch org signup cannot copy an External
+Client App into the new org, so `sf org create scratch` fails with signup error `C-1016`.
+Salesforce's workaround is to sign up through its built-in `PlatformCLI` app by setting
+`SF_SCRATCH_SIGNUP_CONNECTED_APP=PlatformCLI` and
+`SF_SCRATCH_SIGNUP_CALLBACK_URL=http://localhost:1717/OauthRedirect` for that step. Every
+generated scratch template carries both lines, commented out, on its create step (an `env:` block
+on GitHub and Azure, `export` lines on GitLab and Bitbucket): uncomment them for such a Dev Hub.
+`sfdt ci doctor` warns when only one of the two is set.
+
 ## Secret storage per provider
 
 The generated templates read these exact names — don't rename them without editing the
@@ -217,7 +241,9 @@ Either way, verify the key round-trips intact: the login fails with `invalid_gra
 **JWT**
 
 - *Rotate:* generate a new `server.key`/`server.crt` pair, upload the new certificate to the
-  connected app, update `SFDX_JWT_SECRET_KEY`. Do it before the certificate's `-days` expiry.
+  connected app, update `SFDX_JWT_SECRET_KEY`. Do it before the certificate's `-days` expiry —
+  `sfdt ci doctor --cert server.crt` warns when the certificate expires within 30 days and fails
+  when it has expired or does not match the key.
 - *Revoke:* remove the user's profile/permission set from the connected app's pre-authorized
   list, or block the app — either takes effect on the next login attempt. No stored token
   exists to leak.
@@ -236,7 +262,9 @@ log), and audit usage under Setup → Connected Apps OAuth Usage.
 | Worked for months, suddenly `expired access/refresh token` | Refresh-token expiry policy on the connected app, or a sandbox refresh invalidated the org's tokens. Re-generate the auth URL / re-verify the JWT user exists in the refreshed sandbox. |
 | GitLab rejects the variable as unmaskable | Masking requires a single-line value — leave the JWT key unmasked (protected) or base64-encode it as shown above. |
 | Scratch job fails at `org create scratch` | The authenticated user isn't a Dev Hub user, or lacks scratch-org permissions — the auth secret must belong to the **Dev Hub**, not a sandbox. |
+| Scratch signup fails with `C-1016` | The Dev Hub is authorised through an External Client App — uncomment `SF_SCRATCH_SIGNUP_CONNECTED_APP` and `SF_SCRATCH_SIGNUP_CALLBACK_URL` on the create step (see [above](#scratch-org-ci-and-the-dev-hub)). |
 
-Still stuck? Run the failing login command manually with the same env values and add
-`--loglevel debug` to the `sf` command, or run `sfdt doctor` on a runner to check the
-environment end-to-end.
+Still stuck? Run `sfdt ci doctor` with the same secrets mapped in: it signs in exactly as the
+generated pipelines do and reports why a secret is rejected. You can also run the failing login
+command manually with the same env values and add `--loglevel debug` to the `sf` command, or run
+`sfdt doctor` on a runner to check the environment end-to-end.

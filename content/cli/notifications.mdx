@@ -148,6 +148,24 @@ sfdt audit all --notify
 
 See [Org Health & Operations](/cli/commands/org-health) for the `audit`/`monitor` commands.
 
+### JSON output
+
+Add `--json` to `sfdt notify <event>` to print only a JSON envelope on stdout (no human text), for
+`snapshot` and for every lifecycle event:
+
+```bash
+sfdt notify snapshot --type monitor --json
+sfdt notify deploy-failure --org prod --json
+```
+
+On success: `{ status: 0, result: { type, org, severity, attempted, sent, failed }, warnings }`.
+`type` is `audit`/`monitor` for a snapshot and the event name otherwise; `severity` is `null` for a
+lifecycle event. `attempted` and `sent` list channel names; `failed` lists `{ channel, error }`.
+
+If any channel fails, notifications are not configured, there is no snapshot, or the event is
+unknown, the output is an error envelope (`status` 1) and the exit code is 1. For a failed send its
+`data` holds the same summary.
+
 ## What leaves your machine
 
 Every notification body is redacted before it is sent — session ids, `force://` auth URLs, bearer
@@ -174,10 +192,25 @@ in webhook and Loki payloads.
   points. A redirect is now an error naming the `Location`. Configure the final URL directly.
 </Callout>
 
+<Callout type="warning">
+  **Since 0.29.0: failure reasons never echo channel secrets.** The `error` for a failed channel (in
+  `--json` output and in `sfdt_notify`) is a short classified reason built from fixed words, status
+  numbers and error codes, such as `http 404`, `dns lookup failed` or `recipient rejected`. It never
+  copies a response body, SMTP reply or resolver message, and every value the channel resolved
+  (webhook URL and its host and path, header values, SMTP host, user and password, sender and
+  recipient addresses) is masked from it: whole values of four characters or more, and parts such
+  as path segments of six or more. A webhook URL that is not a full `http(s)` URL is refused before
+  any request. Channel names are printed as configured. The human output still shows the
+  underlying error with those values masked; text a remote service sends back can still contain
+  values sfdt never configured.
+</Callout>
+
 ## Surfaces
 
 - **GUI** — the Notifications page lists configured channels (secrets redacted), shows whether the
   AI summary is on, and offers a "send test to all channels" button.
-- **MCP** — [`sfdt_notify`](/cli/mcp) pushes the latest snapshot.
+- **MCP** — [`sfdt_notify`](/cli/mcp) pushes the latest snapshot. Since 0.29.0 it requires
+  `confirmExecution: true` (without it the tool returns an error and nothing is sent) and returns
+  the `sfdt notify snapshot --json` result.
 - **CI** — the generated pipelines run `monitor all --notify` on a schedule (see
   [CI/CD Integration](/cli/ci-cd)).

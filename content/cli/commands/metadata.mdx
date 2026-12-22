@@ -100,7 +100,28 @@ sfdt drift --org staging
 | `--org <alias>` | Target org (defaults to `config.defaultOrg`) |
 | `--json` | Structured output |
 
-Drift does a deep per-component **content** diff — it tells you which components differ.
+Drift tells you which components differ. It runs `sf project retrieve preview --json`, which needs
+an org with source tracking (scratch orgs and sandboxes with tracking turned on), and reads the
+result's three lists:
+
+| Preview list | Reported as |
+|---|---|
+| `toRetrieve` (changed in the org) | **Modified**, or **Added** when no local file backs the component |
+| `toDelete` (gone from the org, still in local source) | **Deleted** |
+| `conflicts` (changed on both sides) | Listed as conflicts, recorded as **Modified** |
+
+Components matched by `.forceignore` are counted and shown but are not drift.
+
+<Callout type="warning">
+  **Since 0.29.0 drift reports drift again, and fails on output it cannot read.** Earlier releases
+  expected a different preview shape and said every org was in sync. The command now fails instead
+  of reporting a clean org when `sf` exits non-zero or returns a non-zero `status`, when
+  `toRetrieve`, `toDelete` or `conflicts` is not an array, or when a listed component has no
+  `fullName`. Only the JSON on stdout is read; what `sf` prints on stderr (such as an update notice)
+  is shown when the preview fails. A pipeline that passed on unread output can now fail. A failed
+  dashboard run is recorded in `logs/drift-latest.json` with status `error` ("drift is unknown"),
+  never as clean.
+</Callout>
 
 ---
 

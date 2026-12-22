@@ -238,7 +238,7 @@ Requires the bridge — the findings come from a CLI run, not from the org.
 | Id | What it does |
 | --- | --- |
 | `canvas-search` | `Cmd`/`Ctrl`+`Shift`+`F` search across canvas nodes; matches get a gold highlight, `Enter` cycles through them and pans the canvas to centre each match |
-| `flow-health-check` | Scores the open Flow against the `@sfdt/flow-core` rules engine — severity grid, issue families, and a flow-profile metrics panel; copies the report as JSON |
+| `flow-health-check` | Scores the open Flow against the `@sfdt/flow-core` rules engine — severity grid, issue families, and a flow-profile metrics panel; copies the report as JSON. A flow's API version is measured against the org's version |
 | `missing-description-flags` | Flags Flow nodes and the Flow itself when they lack a description, with inline ⚠ markers |
 | `api-name-generator` | Generates API names from labels using a configurable case style — defaults to **camelCase** (also works in Object Manager) |
 | `ai-assistant` 🔌 | Token estimates plus AI answers about the current Flow via the bridge (Claude / Gemini / OpenAI) |
@@ -301,16 +301,24 @@ These run inside the standalone [Workspace tab](/chrome-extension/workspace):
 | `field-impact` | **What writes this field?** — Flows (parsed via `@sfdt/flow-core`), workflow field updates, and Apex text hits for one `Object.Field`, each badged confirmed or inferred — see [Highlights](#field-impact-analysis-field-impact) |
 | `trace-flags` | Manage `TraceFlag`s and debug sessions without a trip to Setup — list active flags with a live expiry countdown + one-click renew, start/stop a session for yourself or another user, and Basic/Full/Custom **DebugLevel presets**. Also a **⚑ Trace flags** entry in the Debug Logs header |
 | `saved-soql` | Browse bookmarked and recent SOQL and load any query straight into the runner, plus a built-in read-only **Templates** group of ready-to-run admin/dev queries |
-| `apex-test-runner` | Run Apex tests (`runTestsAsynchronous`) and view pass/fail results inline (Tooling API) |
+| `apex-test-runner` | Run Apex tests (`runTestsAsynchronous`) and view pass/fail results inline (Tooling API). **Superseded by [Web Console](https://developer.salesforce.com/docs/platform/webconsole/guide/webconsole-apex-tests.html)**, which can run a single method, a class or all tests; this tool still works and will be removed in a future release |
 | `apex-coverage` | Org-wide and per-class Apex code coverage with deploy-threshold colour bands (Tooling API) |
 | `dependency-explorer` | "What references this / what does this reference" for Apex, Flows, fields, pages, and LWC via `MetadataComponentDependency` |
 | `org-switcher` | Switch the Workspace between logged-in orgs (discovered from session cookies) |
-| `flow-quality` | Scores a Flow's quality — fetches its Metadata (Tooling) and runs `@sfdt/flow-core` in-browser; no bridge needed |
-| `drift-check` 🔌 | Metadata drift via the bridge — latest `sfdt drift` snapshot by default, or run live; filtered by component |
+| `flow-quality` | Scores a Flow's quality — fetches its Metadata (Tooling) and runs `@sfdt/flow-core` in-browser; no bridge needed. A flow's API version is measured against the org's version |
+| `drift-check` 🔌 | Metadata drift via the bridge — latest `sfdt drift` snapshot by default, or run live; filtered by component. Components and a status come back only with `@sfdt/cli` 0.29.0 or later |
 | `metadata-scan` 🔌 | Live metadata inventory via the bridge (same logic as `sfdt scan`) |
 | `org-compare` 🔌 | Live org-vs-org / org-vs-local comparison via the bridge (same logic as `sfdt compare`) |
 | `org-health` | Five checks run **live** against the org with no setup — coverage, inactive users, license use, API-version spread, limits near cap — plus twelve more from the CLI's audit/monitor **snapshots** when the [bridge](/chrome-extension/bridge) is running. **Index view** groups the same checks under the eight [AI-Readiness Index](/cli/commands/org-health#ai-readiness-index-evidence) dimensions; **Copy evidence pack** copies the grouping as Markdown (clipboard only). CLI snapshots from a different org are left out |
 | `deploy-status` | Recent metadata deployments (`DeployRequest`): status, who, start/finish, component and test counts, validate vs deploy. Auto-refreshes while any deploy is in progress. Click a failed row for SOAP component errors. Degrades to a warning if the org refuses the query — no new permission |
+
+<Callout type="info">
+  **API version follows the org (0.18.0).** REST, Tooling and SOAP calls (and the Event Streaming
+  Monitor's CometD connection) start at the version of the release before the GA one, which every
+  production org serves, then once per session (page load, or an org switch in the Workspace) read
+  the org's highest version from `/services/data` and use it everywhere. If the list cannot be
+  read, the starting version stays and a later call, at least 30 seconds on, reads it again.
+</Callout>
 
 <Callout type="info">
   Adding a feature is a one-file change — see `extension/features/` and the registry in
