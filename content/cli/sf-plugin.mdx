@@ -26,7 +26,15 @@ sf plugins install @sfdt/plugin
 
 <Callout type="warning">
   As an unsigned third-party plugin, `sf` shows a one-time security prompt on install. Confirm to
-  proceed. (Salesforce only suppresses this for allowlisted plugins.)
+  proceed. (Salesforce only suppresses this for allowlisted plugins.) In CI, where nobody can
+  answer the prompt, add the plugin to the allowlist first:
+  `sf plugins trust allowlist add --name @sfdt/plugin`.
+</Callout>
+
+<Callout type="info">
+  `@sfdt/plugin` is not affected by the deprecation of the sfdt plugin system (`sfdt plugin create`,
+  `plugins` and `pluginOptions`) in 0.29.0 — building an sf plugin like this one is the
+  recommended replacement. See [Plugins](/cli/plugins).
 </Callout>
 
 Verify it's loaded:

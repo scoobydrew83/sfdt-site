@@ -38,9 +38,13 @@ sfdt deploy --smart --pr-comment                   # decorate the PR with the re
      comment/string-sanitized first, so commented-out annotations don't count).
    - On a non-production org with `sourceApiVersion` ≥ 66, `deployment.smart.useRelevantTests`
      (default `false`) opts into Salesforce's beta `RunRelevantTests` instead of the `RunLocalTests`
-     fallback. Production deploys are never auto-downgraded.
+     fallback. `RunRelevantTests` is used only on that opt-in; production always runs
+     `RunLocalTests`, whatever the API version, until Salesforce announces it generally available.
 4. **Execute** — `sf project deploy validate` (with `--dry-run`) or `sf project deploy start`,
-   including `--post-destructive-changes` when needed.
+   including `--post-destructive-changes` when needed. A `--dry-run` that needs no tests
+   (`NoTestRun`) runs `sf project deploy start --dry-run --test-level NoTestRun`, since
+   `sf project deploy validate` does not accept `NoTestRun`; the AI fix loop's re-check follows the
+   same rule.
 
 <Callout type="info">
   **Agentforce metadata is delta-aware.** The manifest engine recognises Agentforce / Einstein
@@ -62,7 +66,7 @@ sfdt deploy --smart --pr-comment                   # decorate the PR with the re
 | `--ai-deps` | Run AI dependency cleanup on the computed delta first |
 | `--ai-fix` | On failure, run AI deploy-error analysis (or the auto-fix loop, below) |
 | `--max-turns <n>` | Auto-fix iteration cap (overrides `ai.agent.maxTurns`) |
-| `--pr-comment` | Post the delta + outcome to the current PR (via `gh`) |
+| `--pr-comment` | Post the delta + outcome to the current PR as one sticky comment, updated on each run instead of added (GitHub through `gh`, GitLab, Azure DevOps or Bitbucket) |
 | `--notify` | Dispatch `deploy-success` / `deploy-failure` through configured notification channels after the run (see below) |
 | `--agent` | Non-interactive mode (AI prompts never block on input) |
 
@@ -87,8 +91,9 @@ sfdt deploy --smart --pr-comment                   # decorate the PR with the re
 <Callout type="info">
   `useRelevantTests` opts non-production orgs on API ≥ 66 into Salesforce's beta `RunRelevantTests`
   (the org analyzes the payload and runs only the relevant tests) in place of the `RunLocalTests`
-  fallback. It's beta — a known [sf CLI issue](https://github.com/forcedotcom/cli/issues/3565) can
-  cause `deploy validate` to run zero tests with this level, so verify with `--json` output.
+  fallback. `RunRelevantTests` stays beta: earlier versions treated a project at API 68 or later as
+  if it were generally available, and that version-projected switch is gone. A known
+  [sf CLI issue](https://github.com/forcedotcom/cli/issues/3565) can cause `deploy validate` to run zero tests with this level, so verify with `--json` output.
 </Callout>
 
 ## Notifications

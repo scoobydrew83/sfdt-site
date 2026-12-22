@@ -34,7 +34,7 @@ Running `sfdt init` creates a `.sfdt/` directory in your project root. Every com
 | `test-config.json` | Test classes, coverage threshold, test level, and `parallelDelay` (seconds between parallel test batches, default `1` → `SFDT_PARALLEL_DELAY`) |
 | `pull-config.json` | Metadata types to pull from the org (see [Incremental Pull](/cli/workflows/incremental-pull)) |
 | `*.local.json` | Optional environment-specific overrides — git-ignore these |
-| `plugins/` | Optional local CLI plugins (`.js`/`.mjs`) — see [Plugins](/cli/plugins) |
+| `plugins/` | Optional local CLI plugins (`.js`/`.mjs`), deprecated — see [Plugins](/cli/plugins) |
 | `cache/` | Pull delta cache (SQLite) and parked MCP results |
 | `data/` | Data-set definitions for `sf data tree` |
 | `feature-flags.json` | Kill-switch list for Chrome extension features |
@@ -70,7 +70,7 @@ A representative `config.json`:
   },
   "ai": { "provider": "claude", "model": "" },
   "pullCache": { "enabled": true, "parallelism": 5, "batchSize": 100 },
-  "mcp": { "enabled": false, "parking": { "enabled": true } },
+  "mcp": { "parking": { "enabled": true } },
   "plugins": []
 }
 ```
@@ -90,6 +90,17 @@ A representative `config.json`:
 | `smokeTests.testClasses` | array | Apex test classes run by `sfdt smoke` (reaches the script via `SFDT_SMOKE_TESTS`; a user-exported env value wins) |
 | `plugins` | array | npm package names to load as plugins — **requires `SFDT_ALLOW_UNSAFE_CONFIG=1` since 0.22.0** ([why](#repo-supplied-settings-that-need-an-opt-in)) |
 | `pluginOptions.autoDiscover` | boolean | Auto-load `sfdt-plugin-*` packages and `.sfdt/plugins/*.js` (default `false`) — **requires `SFDT_ALLOW_UNSAFE_CONFIG=1` since 0.22.0** |
+
+`plugins` and `pluginOptions` are **deprecated** along with the rest of the sfdt plugin system — see
+[Plugins](/cli/plugins).
+
+### API version
+
+sfdt reads the project's `sourceApiVersion` (from `sfdx-project.json` or `.sfdt/config.json`).
+When the project declares none, every surface falls back to the newest version in sfdt's
+API-version registry that is generally available today (68.0 for Winter '27), from one place.
+Before 0.29.0 the fallbacks were hard-coded per command (62.0 to 64.0). Scripts always receive the
+value as `SFDT_API_VERSION`.
 
 <Callout type="warning">
   **Path keys must be project-relative — since 0.24.0.** `releaseNotesDir`, `manifestDir`,
@@ -113,7 +124,6 @@ file loads normally.
 |---|---|
 | `plugins[]` | `import()`ed at CLI startup, before any command runs |
 | `pluginOptions.autoDiscover` | Imports every `sfdt-plugin-*` in `node_modules/` and every file in `.sfdt/plugins/` |
-| `mcp.salesforce.command` / `args` | Spawned as a process. **Since 0.25.0** either half alone triggers the refusal — `args` without `command` still applied attacker-chosen arguments to the default `sf` binary — and `mcp.salesforce` accepts **only** `transport`, `command` and `args`; any other key now fails config load rather than being silently ignored |
 | `ai.baseURL` (non-loopback) | Chooses where prompts — and any secret named by `ai.apiKeyEnv` / `ai.headersEnv` — are sent |
 | A notification channel's `headersEnv` beside a literal remote `webhookUrl`/`url` | Reads the named env vars and posts them to a URL fixed by the repo |
 
@@ -165,8 +175,8 @@ channel using `webhookUrlEnv`, an ordinary Slack `webhookUrl` with no `headersEn
 
 <Callout type="info">
   These preflight flags are editable from the **dashboard** (Settings → Config) as of v0.15.1 —
-  the dashboard shows an inline safety caution when you change one. (`defaultOrg`, `plugins`, and
-  the MCP command settings remain file-only.)
+  the dashboard shows an inline safety caution when you change one. (`defaultOrg` and `plugins` remain
+  file-only.)
 </Callout>
 
 ### `features`
@@ -208,13 +218,20 @@ See [AI Providers](/cli/ai-providers) for full setup.
 
 | Key | Type | Default | Description |
 |---|---|---|---|
-| `mcp.enabled` | boolean | `false` | Enable the MCP server |
 | `mcp.parking.enabled` | boolean | `true` | Park oversized tool results |
 | `mcp.parking.thresholdBytes` | number | `50000` | Size limit before a result is parked |
 | `mcp.parking.ttlSeconds` | number | `86400` | TTL before parked cache files are deleted |
 | `mcp.parking.cacheScope` | enum | `session` | SEP-2549 cache scope: `global`, `user`, or `session` |
 
 See the [MCP Server](/cli/mcp) page for details.
+
+<Callout type="info">
+  **Removed in 0.29.0:** `mcp.enabled` and `mcp.salesforce.*` (the bundled Salesforce DevOps Center
+  MCP client), and the `sfdt init` question that wrote them. The `sfdt mcp` server and
+  `mcp.parking.*` are unchanged. An existing `.sfdt/config.json` that still sets `mcp.enabled` or
+  `mcp.salesforce` keeps loading: sfdt ignores the keys and prints a warning naming them; delete
+  them from the file to silence it.
+</Callout>
 
 ### `audit`, `quality`, `monitoring`, `docs`, `data`, `scratch`, `soql`
 
@@ -228,6 +245,7 @@ See the [MCP Server](/cli/mcp) page for details.
 | `audit.fieldDescriptionMaxMissing` | `0` | Max custom fields allowed without a description before warning |
 | `audit.connectedAppFlagPermissive` | `true` | Flag connected apps that permit all users (admin approval off) |
 | `audit.soapLoginLookbackDays` | `30` | Lookback window for the `soap-logins` check (retiring SOAP `login()` traffic) |
+| `audit.oauthFlowLookbackDays` | `30` | Lookback window for the [`oauth-flows`](/cli/commands/org-health#sfdt-audit) check (logins on the retiring OAuth username-password and user-agent flows) |
 | `monitoring.backupDir` | `monitoring-backup` | Metadata-backup output directory |
 | `monitoring.limitWarnThreshold` | `0.75` | Governor-limit warn threshold (0–1) |
 | `monitoring.errorLookbackDays` | `7` | Apex-error lookback window |
@@ -262,12 +280,17 @@ config; config overrides built-in defaults. (`--type scratch` also reads the exi
 ```jsonc
 {
   "ci": {
-    "authMethod": "sfdx-url",    // sfdx-url | jwt
+    "authMethod": "jwt",         // jwt | sfdx-url
     "environment": "production", // release approval environment
     "runner": "npx"              // npx | docker | action
   }
 }
 ```
+
+`sfdt init` writes `"authMethod": "jwt"`, and with neither `--auth` nor `ci.authMethod` set,
+`sfdt ci init` generates JWT sign-in. A project whose config already says `"sfdx-url"` keeps it;
+`sfdx-url` still works but warns that an SFDX auth URL stores a refresh token, which can stop
+working once Refresh Token Rotation rotates it.
 
 ### `notifications`
 
@@ -317,8 +340,10 @@ Settings for [Smart Deploy](/cli/smart-deploy) (`sfdt deploy --smart`).
 ```
 
 `deployment.smart.useRelevantTests` (default `false`) opts non-production orgs on API ≥ 66 into
-Salesforce's beta `RunRelevantTests` in place of the `RunLocalTests` fallback — see
-[Smart Deploy](/cli/smart-deploy).
+Salesforce's **Beta** `RunRelevantTests` in place of the `RunLocalTests` fallback — see
+[Smart Deploy](/cli/smart-deploy). Production always runs `RunLocalTests` until Salesforce
+announces `RunRelevantTests` as generally available; since 0.29.0 a project at API 68 or later is
+no longer treated as if it were GA.
 
 ### `ai.headers` / `ai.headersEnv`
 

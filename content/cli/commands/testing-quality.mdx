@@ -17,8 +17,6 @@ dashboard.
 
 ```bash
 sfdt test
-sfdt test --analyze
-sfdt test --legacy
 sfdt test --dry-run
 sfdt test --class-names AccountServiceTest,ContactTriggerTest   # run only these classes
 sfdt test --logic                                    # Apex + Flow tests in one pass
@@ -28,11 +26,11 @@ sfdt test --lwc                                      # run the project's LWC (Je
 
 | Option | Description |
 |---|---|
-| `--legacy` | Use the legacy test runner instead of the enhanced one |
-| `--analyze` | Run the test analyzer after tests complete, regardless of pass/fail |
+| `--legacy` | **Deprecated** — use `sfdt test`. Runs the legacy test runner instead of the enhanced one |
+| `--analyze` | **Deprecated** — use `sfdt quality` and `sfdt coverage`. Runs the test analyzer after tests complete, regardless of pass/fail |
 | `--dry-run` | Preview without running (also works with `--lwc`) |
 | `--lwc` | Run the project's LWC (Jest) unit tests locally. Prefers `npm run test:unit`, falls back to the `sfdx-lwc-jest` binary |
-| `--class-names <list>` | Run only these Apex test classes (comma-separated), overriding the configured `testConfig.testClasses` for this run. Powers the VS Code "Run test class" CodeLens. |
+| `--class-names <list>` | Run only these Apex test classes (comma-separated), overriding the configured test classes for this run. Sets `RunSpecifiedTests` for that run, even when `testConfig.testLevel` is `RunLocalTests` or `RunAllTestsInOrg`. Powers the VS Code "Run this test class" CodeLens. |
 | `--logic` | Run Apex **and** Flow tests together via `sf logic run test` (Salesforce Spring '26 beta). Requires the org **"View All Data"** permission. Waits for async results. |
 | `--org <alias>` | For `--logic`: target org (default `config.defaultOrg`) |
 | `--test-level <level>` | For `--logic`: `RunLocalTests` \| `RunAllTestsInOrg` \| `RunSpecifiedTests` |
@@ -41,6 +39,12 @@ sfdt test --lwc                                      # run the project's LWC (Je
 | `--code-coverage` | For `--logic`: retrieve code-coverage results |
 | `--wait <minutes>` | For `--logic`: streaming wait timeout in whole minutes, ≥ 1 (default `30`; invalid values are rejected) |
 | `--allow-zero-tests` | For `--logic`: exit `0` even when Salesforce runs **zero** tests. By default a zero-test "pass" exits `1` — it verified nothing (typo'd names, missing `FlowTesting.` prefix, or a permissions gap) |
+
+<Callout type="warning">
+  **`--legacy` and `--analyze` are deprecated.** Each prints a deprecation notice and still works;
+  both will be removed in a future release. Use `sfdt test` for test runs, and `sfdt quality` and
+  `sfdt coverage` in place of the test analyzer.
+</Callout>
 
 **AI on failure:** when tests fail and AI is available, sfdt prompts to analyze the failures —
 it checks for missing test data, SOQL governor-limit violations, null-pointer exceptions, and
@@ -65,20 +69,17 @@ assertion failures, then suggests specific fixes. Set `features.ai: false` to sk
 
 ## `sfdt quality`
 
-Static code-quality analysis with optional AI fix plan. Can analyze code structure, test
-quality, or both.
+Static code-quality analysis with an optional AI fix plan, plus a delta quality gate
+(`--gate`) for pull requests.
 
 ```bash
 sfdt quality                    # code analyzer + additive ApexGuru org-side check (default)
 sfdt quality --api67            # API v67 (Summer '26) user-mode readiness scan only
 sfdt quality --test-hints       # flag @IsTest classes lacking @IsTest(testFor=...) hints
 sfdt quality --apexguru         # ApexGuru org-side analysis only
-sfdt quality --tests            # test analyzer only
-sfdt quality --all              # both analyzers (+ ApexGuru)
 sfdt quality --skip-apexguru    # analyzer run without the org-side check
 sfdt quality --fix-plan         # analyzer + AI fix plan
-sfdt quality --generate-stubs   # generate @IsTest stubs for untested Apex
-sfdt quality --generate-stubs --dry-run  # preview stubs without writing files
+sfdt quality --gate             # delta gate: fail only on new violations in changed files
 sfdt quality --output-file sfdt-quality.sarif   # extra Code Analyzer v5 output file (SARIF, HTML, CSV, …)
 ```
 
@@ -91,17 +92,27 @@ sfdt quality --output-file sfdt-quality.sarif   # extra Code Analyzer v5 output 
 | `--org <alias>` | Target org for the ApexGuru check (default: `config.defaultOrg`) |
 | `--include-fixes` | Ask **Code Analyzer v5** for actionable fixes/suggestions in the scan output (`--include-fixes --include-suggestions`); the richer output feeds `--fix-plan` |
 | `--output-file <path>` | Ask **Code Analyzer v5** for a second output file whose format follows the extension — `.sarif` for GitHub code scanning, `.html`, `.csv`, etc. (as supported by v5). The stdout/JSON contract is unchanged (the flag adds a second `--output-file` to the same scan) |
-| `--tests` | Run the test analyzer only |
-| `--all` | Run both the code and test analyzers |
+| `--tests` | **Deprecated** — use `sfdt quality` and `sfdt coverage`. Runs the test analyzer only |
+| `--all` | Runs the code analyzer only — the test analyzer no longer runs, so this matches plain `sfdt quality` |
 | `--fix-plan` | Send analysis output to AI for a prioritized, file-specific fix plan |
-| `--generate-stubs` | Generate `@IsTest` stub classes for Apex without a test class |
-| `--dry-run` | Preview `--generate-stubs` output without writing files |
+| `--generate-stubs` | **Deprecated** — use `sf template generate apex class`. Generates `@IsTest` stub classes for Apex without a test class |
+| `--dry-run` | Deprecated with `--generate-stubs`: preview its output without writing files |
+| `--gate` | Delta quality gate — see [below](#delta-quality-gate) |
+
+<Callout type="warning">
+  **`--tests` and `--generate-stubs` are deprecated.** Each prints a deprecation notice and still
+  works; both will be removed in a future release. Use `sfdt quality` and `sfdt coverage` in place
+  of the test analyzer, and `sf template generate apex class` in place of the generated stubs. The
+  MCP `sfdt_quality` input `generateStubs` is deprecated the same way.
+</Callout>
 
 <Callout type="info">
   **Code Analyzer v5 is the only supported engine.** The code scan runs Salesforce
   **Code Analyzer v5** (`sf code-analyzer run` — a just-in-time plugin, PMD 7 / ESLint / RetireJS,
   that auto-installs on a modern `sf` CLI). Without v5 the scan reports **SKIPPED** (never a
-  fabricated clean result). Install v5 manually with `sf plugins install code-analyzer` if
+  fabricated clean result). Code Analyzer v5's indented, multi-line JSON results are read in
+  full, so a scan with violations is never reported as PASS; output with no result is recorded as
+  **SKIPPED** ("no Code Analyzer result found in the scan output"). Install v5 manually with `sf plugins install code-analyzer` if
   needed. Support for the retired v4 (`sf scanner run`) — and its `--allow-legacy-analyzer`
   opt-in — was removed at 1.0.
 </Callout>
@@ -131,17 +142,46 @@ sfdt quality --output-file sfdt-quality.sarif   # extra Code Analyzer v5 output 
   tab.
 </Callout>
 
+### Delta quality gate
+
+`sfdt quality --gate` runs Code Analyzer v5 on the files changed against `--base` inside the
+package directories, compares the violations with a committed baseline
+(`.sfdt/quality-baseline.json`), and fails only on violations that are **new** and at or above
+`--severity-threshold`. Violations match on engine, rule, file and message, so moved code is not
+new, and a renamed file's baseline entries follow it to the new path. A scan that cannot run fails
+the gate.
+
+```bash
+sfdt quality --gate --update-baseline            # write the baseline (a full scan when --base is not given)
+sfdt quality --gate --base origin/main           # fail on new violations in the changed files
+sfdt quality --gate --severity-threshold 2 --pr-comment
+```
+
+| Option | Description |
+|---|---|
+| `--base <ref>` | Base git ref for the changed files (default `origin/<defaultBranch>`) |
+| `--baseline <file>` | Baseline file inside the project (default `.sfdt/quality-baseline.json`) |
+| `--update-baseline` | Write the current violations to the baseline (a full scan when `--base` is not given); the summary says the baseline was updated rather than "passed" |
+| `--severity-threshold <n>` | Fail on new violations of this severity or worse, `1` (Critical) to `5` (Info) (default `3`, Moderate) |
+| `--pr-comment` | Post the summary as one PR comment, updated per run (GitHub, GitLab, Azure DevOps, Bitbucket) |
+| `--json` | Structured output |
+
+The result is joined with the Flow findings of the changed flows and the latest Apex test coverage
+in `logs/quality-gate-latest.json`; `sfdt pr comment --type quality` posts the same summary.
+
 ---
 
 ## `sfdt agent-test`
 
 Runs an Agentforce agent test (`sf agent test run` — an `AiEvaluationDefinition`) as a CI gate.
-Pass/fail is taken from the CLI's exit code (the reliable signal, like `sf apex run test`), so it
-slots into any pipeline. Optionally notifies configured channels and decorates the current PR.
+The run is always graded from the parsed `--json` result, never from the exit code alone
+(`sf agent test run` exits `0` when assertions fail). Optionally notifies configured channels and
+decorates the current PR.
 
 ```bash
 sfdt agent-test --spec MyAgentEval
 sfdt agent-test --spec MyAgentEval --org uat --wait 45
+sfdt agent-test --spec MyAgentEval --threshold 90
 sfdt agent-test --spec MyAgentEval --notify --pr-comment
 ```
 
@@ -150,13 +190,16 @@ sfdt agent-test --spec MyAgentEval --notify --pr-comment
 | `--spec <apiName>` | **Required.** Agent test API name (an `AiEvaluationDefinition`) to run |
 | `--org <alias>` | Target org (default: `config.defaultOrg`) |
 | `--wait <minutes>` | Wait timeout (default `30`; the underlying command is async and sfdt waits for the result) |
+| `--threshold <percent>` | Pass if the aggregate pass rate is at least this percent (`0`–`100`). Default `100` — every test case must pass |
 | `--notify` | Dispatch an `agent-test-success` / `agent-test-failure` notification through configured channels |
-| `--pr-comment` | Post the pass/fail result to the current PR (via the `gh` CLI) |
+| `--pr-comment` | Post the pass/fail result to the current PR (GitHub through `gh`, GitLab, Azure DevOps or Bitbucket) |
 
 <Callout type="info">
-  A numeric pass-rate threshold (e.g. fail below 90%) is a planned follow-up — it depends on the
-  `sf agent test` JSON result schema. For now the gate is exit-code based: any failed test case
-  fails the run.
+  **How the run is graded.** A zero exit code with no result to grade fails. A non-zero exit code
+  fails whatever the pass rate, with `--threshold` too. A run still going when `--wait` ends
+  (status `IN_PROGRESS`), or one with a run id and no test cases, fails as unfinished and prints
+  the run id and `sf agent test resume --job-id <id> --target-org <org>`. The latency metric does
+  not fail a case, and scorer statuses are compared case-insensitively, as `sf` does.
 </Callout>
 
 ---

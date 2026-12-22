@@ -21,6 +21,8 @@ sfdt audit mfa
 sfdt audit licenses --org production --json
 sfdt audit all --notify          # also push the snapshot to notification channels
 sfdt audit --index --org production   # group every result by AI-Readiness Index dimension
+sfdt audit oauth-flows --org production
+sfdt audit retirements --fail-within 60   # retirement radar as a CI gate
 ```
 
 | Check | What it inspects |
@@ -29,7 +31,8 @@ sfdt audit --index --org production   # group every result by AI-Readiness Index
 | `licenses` | License usage vs `audit.licenseWarnThreshold` |
 | `mfa` | Active standard users with no registered MFA method |
 | `mfa-readiness` | Users without **phishing-resistant** MFA (security key, WebAuthn, or built-in authenticator) ahead of the July 2026 enforcement |
-| `soap-logins` | SOAP `login()` traffic on API versions 31–64 (retiring Summer '27; lookback `audit.soapLoginLookbackDays`) |
+| `soap-logins` | SOAP `login()` traffic (lookback `audit.soapLoginLookbackDays`): logins on API 31.0–64.0, which retire in Summer '27, and every SOAP `login()` user, at any API version, without the **Use Any API Auth** permission (required since 1 December 2026) |
+| `oauth-flows` | Logins that still use the OAuth **username-password** or **user-agent** flows, which stop on 20 February 2027 (lookback `audit.oauthFlowLookbackDays`, default 30) — see [below](#the-oauth-flows-check) |
 | `unused-apex` | Apex classes with zero test coverage (heuristic) |
 | `apex-unreferenced` | Apex classes with no inbound metadata dependency |
 | `inactive-users` | Active users with no recent login (beyond `audit.inactiveUserDays`) |
@@ -38,7 +41,7 @@ sfdt audit --index --org production   # group every result by AI-Readiness Index
 | `inactive-validations` | Validation rules that are not active |
 | `inactive-workflows` | Workflow rules that are not active (legacy automation) |
 | `unused-permsets` | Permission sets with no user or group assignment |
-| `connected-apps` | Connected apps that permit all users (admin approval off); also notes the External Client Apps migration |
+| `connected-apps` | Connected apps that permit all users (admin approval off); also inventories the org's **External Client Apps** and states where Salesforce stands on connected apps today |
 | `field-descriptions` | Custom fields missing a description |
 | `lint-access` | Custom objects with no Read access granted |
 | `lint-access-fields` | Custom fields with no Read access granted (field-level) |
@@ -53,6 +56,84 @@ CI gate.
 | `--index` | Also run the [`monitor`](#sfdt-monitor) checks and group every result under the AI-Readiness Index dimensions (see below) |
 | `--org <alias>` | Target org |
 | `--json` | Structured output |
+
+### The `oauth-flows` check
+
+Salesforce stops the OAuth **username-password** flow for connected apps, and retires the
+**user-agent** and **hybrid user-agent** flows, on **20 February 2027**. This check (new in 0.29.0)
+reads `LoginHistory` over `audit.oauthFlowLookbackDays` (default 30) and reports every user and
+application still using one of those flows, grouped per flow, with the number of attempts, how
+many succeeded and how many were refused. Only Status `Success` is a sign-in: a client whose every
+attempt was refused is reported as refused attempts, not as signed in, but it still counts as
+exposure, because it is set up to use the retiring flow. Move each client to the web server flow
+with PKCE (people) or the client credentials flow (server-to-server) in an External Client App.
+It runs in `audit all`, the `sfdt_audit` MCP tool and the AI-Readiness Index (dead metadata).
+
+<Callout type="warning">
+  **The result is never `ok` unless the running user can see every user's logins.** A user without
+  Manage Users or Monitor Login History gets only their own logins from `LoginHistory`, with no
+  error, so the check (and `soap-logins`) reads the running user's permissions; unless they can see
+  other users' logins, the result is never `ok`, `complete` or `clear`, and the summary says why
+  (`seesAllUsers` in the JSON snapshot). OAuth logins with an unrecognised subtype, an empty login
+  history, or a capped query also make the check `warn`, never `ok`.
+</Callout>
+
+<Callout type="info">
+  **What a live org confirmed, and what it did not.** The check was run against a live org's login
+  data, but a real **user-agent** login and a **successful username-password** login were not seen
+  there. The report says which login-subtype values were confirmed (the username-password value
+  from a real refused attempt, the JWT bearer value from real logins, the full picklist) and which
+  were not.
+</Callout>
+
+### The retirement radar (`retirements`)
+
+```bash
+sfdt audit retirements                              # default org + this repository
+sfdt audit retirements --org prod --org uat         # several orgs in one report
+sfdt audit retirements --repo-only                  # CI config and sfdx-project.json only, no org
+sfdt audit retirements --fail-within 60 --json      # CI gate: non-zero when exposed and 60 days or less away
+```
+
+New in 0.29.0: one read-only report over a dated registry of Salesforce retirements, restrictions
+and removals, each entry quoting its Salesforce source. For each entry it shows the date (or the
+release, when Salesforce has named only a release), the days left (`IN EFFECT` once the date has
+passed), and the exposure in each org and in the repository. `retirements` is a separate
+subcommand and is not part of `all`. It is also available as `check: "retirements"` on the
+`sfdt_audit` MCP tool.
+
+| Entry | When |
+|---|---|
+| OAuth device flow restricted to local External Client Apps with a localhost callback | 30 November 2026 |
+| SOAP `login()` needs the Use Any API Auth permission | 1 December 2026 |
+| OAuth username-password flow for connected apps stops working | 20 February 2027 |
+| OAuth user-agent and hybrid user-agent flows retire | 20 February 2027 |
+| Salesforce CLI removes `force user password generate`, `permset assign`, `permsetlicense assign` | 1 March 2027 |
+| Headless 360 MCP Server (Beta) retires | 8 March 2027 |
+| SOAP `login()` on API 31.0–64.0 retires | Summer '27 |
+| SOAP, REST and Bulk API 31.0–40.0 deprecated (calls fail from Summer '28) | Summer '27 |
+
+**Org exposure** comes from the `oauth-flows` and `soap-logins` checks. Each org reads `exposed`
+(with a count), `clear` (the check covered every login in the window and found none), `unknown`
+(the check degraded, was capped, or the org could not be reached) or `not-measured` (no check
+covers the entry). An incomplete check is never `clear`. The OAuth flow exposure carries the
+`oauth-flows` caveat, under the org's line in the text report and as `caveat` in the JSON report.
+
+**Repository exposure** comes from the CI config (`.github/workflows/*.yml`, `.gitlab-ci.yml`,
+`bitbucket-pipelines.yml`, `azure-pipelines.yml`, `Jenkinsfile`, `.circleci/config.yml`) and
+`sfdx-project.json`. A match names the file, the line and the pattern, never the line's text,
+because CI files can hold secrets.
+
+| Option | Description |
+|---|---|
+| `--org <alias>` | Org to measure; repeat for several (defaults to `config.defaultOrg`) |
+| `--repo-only` | Measure the repository only; query no org |
+| `--fail-within <days>` | Exit non-zero when an entry that is exposed in an org or the repository takes effect within `<days>` days, or already has |
+| `--json` | Emit the report as a JSON envelope |
+
+Without `--fail-within` the radar exits zero whatever it finds; `unknown` exposure never fails it.
+Entries dated only by release have no day count and never trip `--fail-within`. It writes no
+snapshot.
 
 ### AI-Readiness Index evidence
 
@@ -130,7 +211,7 @@ sfdt monitor all --notify    # push the snapshot to notification channels
 | `health` | Security Health Check score vs `monitoring.healthMinScore` |
 | `org-info` | Instance, edition, trial/expiration window (`monitoring.orgInfoTrialWarnDays`), and the org's Salesforce **release version** and preview status |
 | `deploy-history` | Recent deployment success/failure (latest failed → `fail`) |
-| `deprecated-api` | Traffic on deprecated API versions (ApiTotalUsage logs) |
+| `deprecated-api` | Calls on retired (30.0 and below) or deprecated (31.0–40.0) API versions, counted per version from the ApiTotalUsage event logs — see [below](#deprecated-api) |
 | `flow-errors` | Paused (potentially stuck) flow interviews |
 | `backup` | Metadata backup (see below) |
 
@@ -151,6 +232,27 @@ Some checks depend on Beta or license-gated objects (`MetadataComponentDependenc
 `EventLogFile`). When an org can't run one of these, the check returns **`warn`** ("unavailable …")
 rather than `error`, so `audit all` / `monitor all` never fail CI just because an org lacks a
 particular API or license.
+
+### `deprecated-api`
+
+Since 0.29.0 the check reads the API versions it reports on. Before, it warned whenever an API
+Total Usage log existed, which every org with API traffic has. It now downloads each daily log of
+the last `monitoring.deprecatedApiLookbackDays` days (`sf api request rest`), counts the calls by
+`API_VERSION`, and warns only for calls on API **30.0 and below** (retired; those calls fail today)
+or **31.0–40.0** (deprecated in Summer '27, calls fail from Summer '28), one finding per version
+with its call count. It falls back to logs of any interval when the org has no daily ones, and
+reads at most 50 logs.
+
+- `ok`: every log that exists was read and none holds a call on a retired or deprecated version.
+  Orgs without Event Monitoring keep these logs for one day, so there an `ok` normally covers one
+  day; the summary always says how much was read ("covering 1 of the last 7 days").
+- `warn`: such calls were found, or something that exists was not read — no access to
+  EventLogFile, an unreadable query result, a log that cannot be downloaded or has no
+  `API_VERSION` column, a log larger than 32 MB (skipped and named), a `LogDate` that cannot be
+  read, or the 50-log limit.
+
+With no log at all the check is `ok` and says that nothing was read. **The finding shape changed:**
+`{ name, version, calls, band }` instead of `{ date, bytes }`.
 
 ### `sfdt monitor backup`
 
@@ -201,6 +303,7 @@ Manages data sets via the native `sf data tree`, for seeding sandboxes and scrat
 sfdt data list
 sfdt data export AccountsAndContacts
 sfdt data import AccountsAndContacts
+sfdt data load Seed --async                 # queue the Bulk API jobs and return
 sfdt data delete AccountsAndContacts --yes
 ```
 
@@ -214,14 +317,47 @@ sfdt data delete AccountsAndContacts --yes
 
 Common options: `--org <alias>`, `--json`.
 
+`load --async` queues each job and returns immediately: each operation reports
+`status: "queued"`, its `jobId` and the command that resumes it (`sf data import resume --job-id <id>`
+or `sf data upsert resume --job-id <id>`). A queued job whose id sf did not print is an error.
+
 `load` and `delete` both write, so both carry a production guard (`--production`) and a
 confirmation that **refuses** rather than auto-confirms when non-interactive (`--yes` to skip it).
 `load` inserts or *upserts*, and an upsert overwrites records that are already there. Neither is
 recorded in the ledger: `sfdt ledger undo` covers org *configuration*, not bulk data writes.
+`--yes` is **required** for non-interactive runs (`--json`, no TTY, or `SFDT_NON_INTERACTIVE`).
 
 A data set arrives with a clone, so `load` refuses symlinks in it. A source CSV must physically live
 inside the set, and the field-mapped copy it writes to `.mapped/` cannot be redirected by a link
 (since 0.26.2).
+
+### How `delete` runs
+
+`sf data delete bulk` takes a CSV of record Ids and has no query flag, so for each query sfdt first
+exports the matching Ids with `sf data export bulk` (the query rewritten to `SELECT Id`, with its
+`FROM` clause, filters, `ORDER BY`, `LIMIT` and `OFFSET` as written) into a temporary CSV, then
+deletes them with `sf data delete bulk --file`. Both jobs wait for completion
+(`config.data.bulk.waitMinutes`). The confirmation prompt names the object each query deletes from,
+read from the query's top-level `FROM`, and lists the queries that will be skipped with the reason.
+
+**Only a plain SELECT of records from one object is deleted.** Any other query is **skipped**, not
+rewritten, because `SELECT Id` with the same filter could delete more records than the query
+returns. Skipped are, in summary: aggregate or grouping functions, `GROUP BY` / `HAVING`, most
+other select-list functions, a select list that is not field names (`SELECT *`, for example),
+comment markers, a `FROM` clause with more than one object, and text that cannot be read as SOQL.
+The full rule with examples is in the [0.29.0 changelog](/support/changelog) and the CLI's
+`docs/USAGE.md`. A skipped query in the result carries its `reason`.
+
+A fully deleted object reports `matched`, `deleted`, `failed` and `jobId`. When Salesforce rejects
+records, the object is an error with `matched`, `jobId` and sf's message
+(`sf data bulk results --job-id <id>` lists the records). A delete that processed fewer records than
+the export matched, or that does not report its record counts, is an error. **`delete` exits 1 when
+any query failed or was skipped**, as `load` does.
+
+<Callout type="info">
+  Before 0.29.0, `sfdt data delete` (and the `sfdt_data_delete` MCP tool) passed a query flag
+  `sf data delete bulk` does not have, so every object failed and nothing was deleted.
+</Callout>
 
 ---
 
@@ -393,11 +529,18 @@ sfdt events publish Order_Placed__e --field Order_Id__c=A-1
 | Subcommand | Description |
 |---|---|
 | `list` | Every subscribable channel, with its Bayeux path |
-| `tail <channel>` | Subscribe and print events as they arrive |
+| `tail <channel>` | Subscribe and print events as they arrive (**does not work against a real org yet** — see below) |
 | `publish <Event__e>` | Publish one platform event |
 
 A channel whose query is refused is reported as *unchecked* — it never silently becomes "your org
 has none".
+
+<Callout type="error">
+  **`sfdt events tail` still cannot subscribe against a real org.** Since 0.29.0 it sends a real
+  access token (from `sf org auth show-access-token`) and a live org accepts the handshake, but
+  subscribing then fails with `403::Unknown client`. A fix is still to come. The same applies to
+  the MCP events tools that subscribe.
+</Callout>
 
 <Callout type="warning">
   `publish` fires **every subscriber** on the channel: flows, Apex triggers, and any external

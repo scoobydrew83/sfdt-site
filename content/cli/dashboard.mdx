@@ -32,7 +32,7 @@ generated from the dashboard's own route registry, so it cannot drift from the a
 
 <GuiPageTable details={{
   dashboard: { shows: 'Summary stat cards: last test run, preflight, drift', source: 'preflight-latest.json, drift-latest.json, test-results/' },
-  drift: { shows: 'Filterable component table (All / Clean / Drift); run inline', source: 'drift-latest.json' },
+  drift: { shows: 'Filterable component table (All / Clean / Drift); run inline. Added, Modified and Deleted components count as drifted; a failed run says the check failed and drift is unknown, and Clean shows only after a check ran', source: 'drift-latest.json' },
   audit: { shows: 'Org health: audit trail, licenses, MFA, unused Apex, API versions; Run now (SSE)', source: 'audit-latest.json' },
   monitor: { shows: 'Limits, errors, health score, backup history; Run now (SSE)', source: 'monitor-latest.json' },
   tests: { shows: 'Apex test history with coverage bands; run tests inline', source: 'test-results/*.json' },
