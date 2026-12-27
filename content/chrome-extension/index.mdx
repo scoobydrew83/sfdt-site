@@ -15,7 +15,7 @@ productivity features for admins and developers. It works completely standalone;
 local **bridge** to the [`@sfdt/cli`](/cli) unlocks deploy, rollback, quality scoring, and
 AI-powered analysis directly from the canvas.
 
-- **Current version:** `0.18.0`
+- **Current version:** `0.19.0`
 - **Features:** <SurfaceCount surface="chrome" metric="registeredFeatures" />, all opt-in
 - **Status:** [available on the Chrome Web Store](https://chromewebstore.google.com/detail/sfdt-sf-helper/lpomjnfcgpelnkobojinbfjbbmpceaan)
 - **License:** Apache-2.0
@@ -44,7 +44,7 @@ The extension is one of four workspaces in the [`sfdt` monorepo](https://github.
 | --- | --- |
 | [`@sfdt/cli`](/cli) | The npm CLI that owns deployment, testing, and release management |
 | `@sfdt/extension` | **This package** — the Chrome extension |
-| `@sfdt/host` | A tiny native-messaging host used when the CLI's HTTP bridge isn't running |
+| `@sfdt/host` | A native-messaging host, deprecated since 0.30.0; use `sfdt ui` |
 | `@sfdt/flow-core` | Shared TypeScript library (Flow rules engine + scoring) used by the extension and the CLI |
 
 ## Next steps

@@ -50,8 +50,7 @@ extension/.output/chrome-mv3/
 1. Open `chrome://extensions/`.
 2. Toggle **Developer mode** on (top-right).
 3. Click **Load unpacked** and select `extension/.output/chrome-mv3/`.
-4. The extension appears as **SFDT for Salesforce**. Note the assigned **extension ID** — you'll
-   need it if you set up the [native-messaging fallback](/chrome-extension/bridge#native-messaging-fallback).
+4. The extension appears as **SFDT for Salesforce**.
 
 </Steps>
 
@@ -74,6 +73,5 @@ Salesforce tab. You do not need to re-pair the bridge unless the bridge token wa
 
 ## Supported browsers
 
-The build target is Chrome (Manifest V3). The native-messaging host the CLI installs also
-supports Edge, Brave, Chromium, and Vivaldi — see
-[`sfdt extension install-host`](/cli/commands/platform-bridge).
+The build target is Chrome (Manifest V3). Other Chromium browsers (Edge, Brave, Chromium, Vivaldi) can
+load the same build.

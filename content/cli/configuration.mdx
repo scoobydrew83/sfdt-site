@@ -18,7 +18,6 @@ Running `sfdt init` creates a `.sfdt/` directory in your project root. Every com
     <FileTree.File name="test-config.json" />
     <FileTree.File name="pull-config.json" />
     <FileTree.File name="*.local.json" />
-    <FileTree.Folder name="plugins" />
     <FileTree.Folder name="cache" />
     <FileTree.Folder name="data" />
     <FileTree.File name="feature-flags.json" />
@@ -34,7 +33,6 @@ Running `sfdt init` creates a `.sfdt/` directory in your project root. Every com
 | `test-config.json` | Test classes, coverage threshold, test level, and `parallelDelay` (seconds between parallel test batches, default `1` → `SFDT_PARALLEL_DELAY`) |
 | `pull-config.json` | Metadata types to pull from the org (see [Incremental Pull](/cli/workflows/incremental-pull)) |
 | `*.local.json` | Optional environment-specific overrides — git-ignore these |
-| `plugins/` | Optional local CLI plugins (`.js`/`.mjs`), deprecated — see [Plugins](/cli/plugins) |
 | `cache/` | Pull delta cache (SQLite) and parked MCP results |
 | `data/` | Data-set definitions for `sf data tree` |
 | `feature-flags.json` | Kill-switch list for Chrome extension features |
@@ -70,8 +68,7 @@ A representative `config.json`:
   },
   "ai": { "provider": "claude", "model": "" },
   "pullCache": { "enabled": true, "parallelism": 5, "batchSize": 100 },
-  "mcp": { "parking": { "enabled": true } },
-  "plugins": []
+  "mcp": { "parking": { "enabled": true } }
 }
 ```
 
@@ -88,11 +85,9 @@ A representative `config.json`:
 | `logDir` | string | CLI log directory (default `logs`) — project-relative only ([why](#repo-supplied-settings-that-need-an-opt-in)) |
 | `defaultBranch` | string | Default base branch for `deploy --create-pr` / release PRs (default `main`; a user-exported `SFDT_DEFAULT_BRANCH` wins) |
 | `smokeTests.testClasses` | array | Apex test classes run by `sfdt smoke` (reaches the script via `SFDT_SMOKE_TESTS`; a user-exported env value wins) |
-| `plugins` | array | npm package names to load as plugins — **requires `SFDT_ALLOW_UNSAFE_CONFIG=1` since 0.22.0** ([why](#repo-supplied-settings-that-need-an-opt-in)) |
-| `pluginOptions.autoDiscover` | boolean | Auto-load `sfdt-plugin-*` packages and `.sfdt/plugins/*.js` (default `false`) — **requires `SFDT_ALLOW_UNSAFE_CONFIG=1` since 0.22.0** |
 
-`plugins` and `pluginOptions` are **deprecated** along with the rest of the sfdt plugin system — see
-[Plugins](/cli/plugins).
+`plugins` and `pluginOptions` were **removed in 0.30.0** with the sfdt plugin system. A config that still
+has them loads, and sfdt ignores the keys — see [Plugins](/cli/plugins).
 
 ### API version
 
@@ -116,14 +111,12 @@ value as `SFDT_API_VERSION`.
 
 `.sfdt/config.json` is meant to be committed — `sfdt init` recommends gitignoring only
 `.sfdt/*.local.json` — so it arrives with whatever repository you cloned, written by whoever wrote
-it. Since **0.22.0**, the settings in it that execute code or choose where secrets are sent are
+it. Since **0.22.0**, the settings in it that raise privileges or choose where secrets are sent are
 refused at load time. sfdt names each one it skipped and how to allow it; everything else in the
 file loads normally.
 
 | Setting | Why it is guarded |
 |---|---|
-| `plugins[]` | `import()`ed at CLI startup, before any command runs |
-| `pluginOptions.autoDiscover` | Imports every `sfdt-plugin-*` in `node_modules/` and every file in `.sfdt/plugins/` |
 | `ai.baseURL` (non-loopback) | Chooses where prompts — and any secret named by `ai.apiKeyEnv` / `ai.headersEnv` — are sent |
 | A notification channel's `headersEnv` beside a literal remote `webhookUrl`/`url` | Reads the named env vars and posts them to a URL fixed by the repo |
 
@@ -165,6 +158,7 @@ channel using `webhookUrlEnv`, an ordinary Slack `webhookUrl` with no `headersEn
 | `deployment.preflight.enforceBranchNaming` | boolean | `false` | Enforce branch-naming convention |
 | `deployment.preflight.enforceChangelog` | boolean | `false` | Require an `[Unreleased]` changelog entry |
 | `deployment.preflight.strict` | boolean | `false` | Promote **every** preflight warning to a failure |
+| `deployment.advisories.failOn` | array | `[]` | Salesforce deploy advisory codes that fail `sfdt preflight` and `sfdt deploy --smart`, such as `ApexApiVersionRetirement` (`"*"` for any) — see [Smart Deploy](/cli/smart-deploy#deploy-advisories) |
 
 <Callout type="warning">
   `strict` **overrides the per-check flags.** A check you left as a warning by setting its
@@ -175,7 +169,7 @@ channel using `webhookUrlEnv`, an ordinary Slack `webhookUrl` with no `headersEn
 
 <Callout type="info">
   These preflight flags are editable from the **dashboard** (Settings → Config) as of v0.15.1 —
-  the dashboard shows an inline safety caution when you change one. (`defaultOrg` and `plugins` remain
+  the dashboard shows an inline safety caution when you change one. (`defaultOrg` remains
   file-only.)
 </Callout>
 
@@ -241,18 +235,21 @@ See the [MCP Server](/cli/mcp) page for details.
 | `audit.licenseWarnThreshold` | `0.75` | License-usage warn threshold (0–1) |
 | `audit.inactiveUserDays` | `90` | Days before a user is "inactive" |
 | `audit.minApiVersion` | `45` | Minimum acceptable API version (the hard floor for `audit api-versions` and `sfdt versions`) |
-| `audit.apiVersionWarnBehind` | `0` | When > 0, also warn on components more than N versions behind the org's max API version (`0` = off); findings are tagged `below-floor` vs `behind-ceiling` |
+| `audit.apiVersionWarnBehind` | `8` | Also warn on components more than N versions behind the org's max API version (`0` = off). `8` is about three years. The default was `0` before 0.30.0, and a config that `sfdt init` wrote earlier keeps its `0`; findings are tagged `below-floor` vs `behind-ceiling` |
 | `audit.fieldDescriptionMaxMissing` | `0` | Max custom fields allowed without a description before warning |
 | `audit.connectedAppFlagPermissive` | `true` | Flag connected apps that permit all users (admin approval off) |
 | `audit.soapLoginLookbackDays` | `30` | Lookback window for the `soap-logins` check (retiring SOAP `login()` traffic) |
 | `audit.oauthFlowLookbackDays` | `30` | Lookback window for the [`oauth-flows`](/cli/commands/org-health#sfdt-audit) check (logins on the retiring OAuth username-password and user-agent flows) |
-| `monitoring.backupDir` | `monitoring-backup` | Metadata-backup output directory |
+| `audit.archiveRetentionDays` | `400` | Days that [`sfdt audit archive`](/cli/commands/org-health#the-evidence-archive-archive) keeps its day files (at least `30`) |
+| `monitoring.backupDir` | `monitoring-backup` | Metadata-backup output directory. Must be a real directory inside the project and outside the package directories — see [`sfdt monitor backup`](/cli/commands/org-health#sfdt-monitor-backup) |
 | `monitoring.limitWarnThreshold` | `0.75` | Governor-limit warn threshold (0–1) |
 | `monitoring.errorLookbackDays` | `7` | Apex-error lookback window |
 | `monitoring.healthMinScore` | `80` | Minimum acceptable Security Health Check score |
 | `monitoring.orgInfoTrialWarnDays` | `14` | Warn when a trial/expiration window is within this many days |
 | `monitoring.deployHistoryLookback` | `20` | Number of recent deployments inspected by `deploy-history` |
 | `monitoring.deprecatedApiLookbackDays` | `7` | Lookback window for deprecated-API traffic |
+| `monitoring.recordGrowthWarnPercent` | `25` | Growth since the previous snapshot at which `record-counts` warns |
+| `monitoring.recordGrowthMinRecords` | `10000` | Objects with fewer records are not checked for growth |
 | `docs.outputDir` | `docs` | Generated-docs output directory |
 | `docs.ai` | `true` | Include an AI overview in generated docs (requires `features.ai`) |
 | `docs.diagrams` | `true` | Emit the standalone ER-diagram page during `docs generate` |
@@ -359,11 +356,12 @@ header. See [AI Providers](/cli/ai-providers#gateway-headers).
 
 ### `ai.agent`
 
-The bounded coding-agent auto-fix loop for `sfdt deploy --smart --ai-fix`. Off by default; requires
-both `enabled` and `allowWrite`. See [Smart Deploy](/cli/smart-deploy#ai-deploy-error-resolution--auto-fix-loop).
+The bounded coding-agent auto-fix loop for `sfdt deploy --smart --ai-fix`. Off by default; it runs only
+with `SFDT_ALLOW_AI_WRITE=1` in your environment. `enabled` and `allowWrite` are still accepted and do
+nothing, because a committed file must not be able to give a model write access. See [Smart Deploy](/cli/smart-deploy#ai-deploy-error-resolution--auto-fix-loop).
 
 ```jsonc
-{ "ai": { "agent": { "enabled": false, "maxTurns": 3, "allowWrite": false } } }
+{ "ai": { "agent": { "maxTurns": 3 } } }
 ```
 
 ## Reading & writing config

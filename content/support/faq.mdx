@@ -28,9 +28,9 @@ macOS and Linux today. Windows CLI support is on the roadmap; for Windows CI use
 **Does SFDT work with my project?**
 Yes — it works with **any** Salesforce DX project. Nothing is hardcoded; run `sfdt init` and go.
 
-**Why Node ≥ 22.15.0?**
-The pull cache uses the built-in `node:sqlite` module, which is unflagged starting in Node
-22.15. See [Requirements](/getting-started/requirements).
+**Why Node ≥ 22.19.0?**
+The Salesforce library that maps files to metadata types needs it, and the pull cache uses the built-in
+`node:sqlite` module. See [Requirements](/getting-started/requirements).
 
 **`sfdt: command not found` after install?**
 Ensure your global npm bin is on `PATH` (`npm prefix -g`). If you installed from source, run

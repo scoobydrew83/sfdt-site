@@ -1,6 +1,6 @@
 ---
 title: Connecting the Bridge to the CLI
-description: Unlock deploy, rollback, quality scoring, AI, and org-health features by connecting the extension to a local sfdt CLI over HTTP or native messaging.
+description: Unlock deploy, rollback, quality scoring, AI, and org-health features by connecting the extension to a local sfdt CLI.
 ---
 
 import { Callout, Steps, Tabs } from 'nextra/components'
@@ -17,7 +17,7 @@ carries ever leaves your machine. (`flow-quality` used to need the bridge but no
 For a conceptual deep-dive shared with the VS Code extension, see
 [Guides → The bridge](/guides/the-bridge).
 
-## HTTP transport (recommended)
+## Connect over localhost
 
 The CLI's `sfdt ui` command starts a local server that also mounts the bridge.
 
@@ -50,38 +50,37 @@ sfdt ui          # starts http://localhost:7654 + the bridge
   permissions. Treat it like a password — it authorises commands against your orgs.
 </Callout>
 
-## Native-messaging fallback
+## Native messaging host (deprecated)
 
-If you can't keep `sfdt ui` running, the extension can talk to the CLI through Chrome's native
-messaging instead. Install the native host once per browser:
+<a id="native-messaging-fallback"></a>
+
+`sfdt ui` on localhost is the supported connection. The native messaging host (`com.sfdt.host`) is
+deprecated since `@sfdt/cli` 0.30.0 and extension 0.19.0, and will be removed in a future release. The
+published extension cannot use it, because it does not request Chrome's `nativeMessaging` permission.
 
 ```bash
-sfdt extension install-host --extension-id <your-extension-id>
-sfdt extension status     # verify which browsers have the host
+sfdt extension status           # which browsers still have the host
+sfdt extension uninstall-host   # remove it
 ```
 
-The host (`com.sfdt.host`) ships with the CLI and supports Chrome, Edge, Brave, Chromium, and
-Vivaldi on macOS, Linux, and Windows. Set the preferred transport in the options page
-(`auto`, `localhost`, or `native`).
+## Which org is changed
 
-The host answers the **read-only** bridge kinds directly — `quality` (in-process via
-`@sfdt/flow-core`), plus `scan`, `compare`, `drift`, and `org-health`. Mutating kinds (`deploy`,
-`rollback`, `ai`) stay bridge-only and need `sfdt ui` running. Because Chrome launches the host
-outside any project, `install-host` records the project root in `~/.config/sfdt-host.json`; pass
-`--project-root <path>` to override the auto-detected project, or set `SFDT_PROJECT_ROOT`.
+Deploy, Rollback, Activate and Deactivate are bound to the org open in the browser tab. The request
+carries that org's id, and sfdt runs it only when the project's `defaultOrg` is the same org:
 
-<Callout type="warning">
-  The extension's built manifest requests `storage`, `clipboardWrite`, and `cookies` plus
-  localhost host permissions. The native-messaging transport is provided by the CLI-installed
-  host; if your browser prompts for additional permission when enabling it, that is expected.
-</Callout>
+| Error | Meaning |
+|---|---|
+| `ORG_MISMATCH` | `defaultOrg` is another org. Nothing was changed |
+| `ORG_UNVERIFIED` | An org id could not be read. Nothing was changed |
+
+These four actions need `@sfdt/cli` 0.30.0 or later and go only to `sfdt ui` on localhost.
 
 ## Versioned wire protocol
 
-The bridge speaks a versioned contract (currently **v1.3**, defined in
+The bridge speaks a versioned contract (currently **v1.5**, defined in
 `packages/flow-core/src/bridge-contract.ts`):
 
-- **Minor mismatch** (e.g. `1.2` vs `1.3`) — the extension **warns** but continues; the protocol
+- **Minor mismatch** (e.g. `1.4` vs `1.5`) — the extension **warns** but continues; the protocol
   is additive and backward-compatible.
 - **Major mismatch** (e.g. `1.x` vs `2.0`) — the extension **refuses** to send requests.
 
@@ -91,8 +90,8 @@ Request kinds include `ping`, `version`, `deploy`, `rollback`, `quality`, `quali
 
 <Callout type="info">
   The `drift` kind (the Drift Check tool) returns components and a status only with `@sfdt/cli`
-  0.29.0 or later, where it was fixed; the protocol itself is unchanged. Extension 0.18.0 works
-  with `@sfdt/cli` 0.27.0 or later.
+  0.29.0 or later, where it was fixed. Extension 0.19.0 works with `@sfdt/cli` 0.27.0 or later, except
+  for deploy, rollback, activate and deactivate, which need 0.30.0.
 </Callout>
 
 ## Verifying the connection
@@ -101,5 +100,6 @@ Request kinds include `ping`, `version`, `deploy`, `rollback`, `quality`, `quali
 sfdt doctor --extension
 ```
 
-This checks the bridge, the native host, the kill-switch file, and the telemetry snapshot. See
+This checks the bridge, the kill-switch file, and the telemetry snapshot, and warns when the deprecated
+native host is still installed. See
 [Troubleshooting](/chrome-extension/troubleshooting).

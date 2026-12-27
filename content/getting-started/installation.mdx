@@ -42,7 +42,7 @@ npm run build:gui   # build the local web dashboard
 </Tabs>
 
 <Callout type="warning">
-  SFDT requires **Node.js ≥ 22.15.0** (it uses the built-in `node:sqlite` module), the
+  SFDT requires **Node.js ≥ 22.19.0**, the
   **Salesforce CLI** (`sf`), **bash 4+**, and **jq**. See [Requirements](/getting-started/requirements)
   for the full list and macOS notes.
 </Callout>
@@ -98,8 +98,7 @@ npm run build:ext   # builds flow-core + the extension
 ### Load it in Chrome
 
 Open `chrome://extensions`, enable **Developer mode**, click **Load unpacked**, and select
-`extension/.output/chrome-mv3`. Note the **extension ID** Chrome assigns — you'll need it if you
-set up the native-messaging fallback.
+`extension/.output/chrome-mv3`.
 </Steps>
 
 Full details: [Chrome Extension → Installation](/chrome-extension/installation).

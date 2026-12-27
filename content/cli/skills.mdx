@@ -23,10 +23,8 @@ From any project where `@sfdt/cli` is installed:
 # Claude Code — installs native project skills under .claude/skills/<name>/
 sfdt skills export --target claude
 
-# Cursor / Codex / Windsurf — flattened rules files
-sfdt skills export --target cursor     # .cursorrules
-sfdt skills export --target codex      # .codexrules
-sfdt skills export --target windsurf   # .windsurfrules
+# Codex / Cursor / Windsurf — .agents/skills/<name>/ plus AGENTS.md and llms.txt
+sfdt skills export --target agents
 
 # Portable pack (manifest.json + skill folders, npx-skills compatible)
 sfdt skills export --target pack --out ./sfdt-skills-pack
@@ -36,12 +34,24 @@ With the `claude` target, Claude Code discovers the skills automatically — no
 configuration needed. Each skill activates when its trigger contexts match
 what you're working on.
 
+The `agents` target adds an sfdt block to `AGENTS.md` with the skill list and the command table; text
+outside its `<!-- sfdt:begin -->` / `<!-- sfdt:end -->` markers is left alone. That Codex, Cursor and
+Windsurf discover `.agents/skills/` is taken from their documentation; it was not tested with those
+agents.
+
+Both targets also write one **toolset skill** per group of [MCP tools](/cli/mcp) (`sfdt-toolset-core`,
+`-testing-quality`, `-metadata`, `-org-health`, `-config-utils`), generated from the installed sfdt
+version. They give an agent without an MCP connection the same commands. Export again after upgrading.
+
+`--target cursor`, `codex` and `windsurf` are deprecated aliases of `agents` since 0.30.0 and no longer
+write `.cursorrules`, `.codexrules` or `.windsurfrules`. A file left from an earlier export is kept.
+
 ## The skills
 
 | Skill | What it teaches |
 |-------|-----------------|
 | `sfdt-cli` | Using **and extending** the sfdt CLI — all commands, config system, `SFDT_` env vars, development guide |
-| `sf-apex-review` | Production-grade Apex review: SOQL/DML in loops, CRUD/FLS, bulkification, batch idempotency, severity-tiered output with a deploy verdict |
+| `sf-apex-review` | **Deprecated**, use Salesforce's `platform-apex-generate` skill. Production-grade Apex review: SOQL/DML in loops, CRUD/FLS, bulkification, batch idempotency, severity-tiered output with a deploy verdict |
 | `sf-flow-review` | Flow metadata review: fault paths, bulk safety, hardcoded IDs, auto-layout, Flow-vs-Apex decisions |
 | `sf-test` | Apex testing: running tests, coverage analysis, test-class standards, coverage-gap hunting, TestDataFactory pattern |
 | `sf-deploy` | `sf project deploy` workflows: validate + quick deploy, destructive changes, test levels, troubleshooting. Confirms before destructive changes or rollback against production |
@@ -49,7 +59,10 @@ what you're working on.
 | `sf-pmd-scan` | Salesforce Code Analyzer v5: scans, custom PMD rulesets, CI quality gates |
 | `sf-org-audit` | Whole-project health audit with a structured remediation report |
 | `sf-scratch-org` | Scratch org lifecycle: create, push/pull, conflicts, users, limits |
-| `sf-lwc` | Lightning Web Components: wire adapters, events, SLDS, template rules, anti-patterns |
+| `sf-lwc` | **Deprecated**, use Salesforce's `experience-lwc-generate` skill. Lightning Web Components: wire adapters, events, SLDS, template rules, anti-patterns |
+
+`sf-apex-review` and `sf-lwc` still ship and will be removed in a future release. Install Salesforce's
+own skills with `npx skills add forcedotcom/sf-skills`.
 
 The Salesforce skills work in **any** SFDX project — they don't require sfdt
 to be configured, but they know to prefer sfdt's native commands (smart

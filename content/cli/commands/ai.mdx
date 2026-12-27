@@ -34,6 +34,11 @@ sfdt explain --latest                 # explicitly use the most recent log
 | `--from-stdin` | Read log content from stdin (pipe-friendly) |
 | `--latest` | Explicitly use the most recently modified log |
 
+<Callout type="info">
+  Since 0.30.1 `sfdt explain` refuses a log file that is a symlink, and a `logs` folder that is a link to a
+  place outside the project. In that case pipe the log in with `--from-stdin`.
+</Callout>
+
 **Heuristic patterns (no AI required):** missing fields on objects, unknown Apex symbols,
 undefined types, coverage failures, insufficient access, duplicate values, inaccessible entities.
 
@@ -89,7 +94,7 @@ sfdt pr-description --commit-limit 50      # include up to 50 commits
 | `--base <ref>` | Base branch/ref (default `main`) |
 | `--head <ref>` | Head ref (default `HEAD`) |
 | `--format <fmt>` | `github`, `slack`, or `markdown` (default `github`) |
-| `--output <path>` | Write to a file instead of stdout |
+| `--output <path>` | Write to a file instead of stdout. A symlink is refused |
 | `--commit-limit <n>` | Max commits in the AI context (default `30`) |
 
 Pipe straight into the GitHub CLI:

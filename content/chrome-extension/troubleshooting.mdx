@@ -1,6 +1,6 @@
 ---
 title: Troubleshooting the Chrome Extension
-description: Diagnose bridge, native-host, kill-switch, and side-button issues with sfdt doctor and the extension CLI commands.
+description: Diagnose bridge, kill-switch, and side-button issues with sfdt doctor and the extension CLI commands.
 ---
 
 import { Callout } from 'nextra/components'
@@ -9,7 +9,7 @@ import { Callout } from 'nextra/components'
 
 ## Run the doctor
 
-The fastest first step is the bundled diagnostic, which checks the bridge, the native host, the
+The fastest first step is the bundled diagnostic, which checks the bridge, the
 kill-switch file, and the telemetry snapshot:
 
 ```bash
@@ -18,11 +18,11 @@ sfdt doctor --extension --json   # machine-readable
 sfdt doctor --extension --port 8080
 ```
 
-## Check the native host
+## Remove the deprecated native host
 
 ```bash
-sfdt extension status            # which browsers have the host installed
-sfdt extension status --json
+sfdt extension status            # which browsers still have the host installed
+sfdt extension uninstall-host
 ```
 
 ## Inspect telemetry
@@ -49,7 +49,9 @@ its messages with `[SFUT]`:
 | "Test connection" fails | Wrong or stale token | Re-copy `~/.sfdt/bridge-token`; rotate it if needed and re-pair |
 | A feature is missing from the menu | It's toggled off, or [kill-switched](/chrome-extension/kill-switch) | Check the options page; run `sfdt feature-flags list` |
 | ⚡ side button doesn't appear | You're not on a Salesforce page, or it's inside a VF iframe | The button mounts only in the top frame of Salesforce pages |
-| Native messaging not used | Host not installed for this browser | `sfdt extension install-host --extension-id <id>`; verify with `sfdt extension status` |
+| Native messaging not used | The native host is deprecated, and the published extension cannot use it | Run `sfdt ui` |
+| Deploy, rollback, activate or deactivate fails with `ORG_MISMATCH` or `ORG_UNVERIFIED` | The project's `defaultOrg` is not the org open in the tab, or an org id could not be read | Open the right org, or change `defaultOrg` in the project |
+| Deploy, rollback, activate or deactivate asks for a CLI update | The CLI speaks a bridge protocol older than 1.5 | Update `@sfdt/cli` to 0.30.0 or later and restart `sfdt ui` |
 | Major protocol mismatch warning | Extension and CLI versions diverged | Update both to the latest; see [Bridge](/chrome-extension/bridge#versioned-wire-protocol) |
 
 <Callout type="info">

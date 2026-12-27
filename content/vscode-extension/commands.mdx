@@ -18,14 +18,24 @@ nest under their parent.
 | --- | --- |
 | **Deploy & Release** | deploy, preflight, rollback, release, manifest, pr-description, changelog (generate / release / check), smoke |
 | **Org Health** | audit (all + audittrail / licenses / mfa / unused-apex / inactive-users / api-versions), monitor (all + limits / errors / health), backup, scan, drift, doctor |
-| **Quality & Analysis** | quality, test, Run LWC Tests (`test --lwc`), review, flow (scan / conflicts) |
+| **Quality & Analysis** | quality, test, Run LWC Tests (`test --lwc`), Run Agent Test, review, flow (scan / conflicts) |
 | **Documentation** | docs (generate / diagram), explain, compare |
 | **Data & Scratch Orgs** | data (list / export / import / delete), scratch (create / list / delete / pool status / pool fill) |
 | **Project & Tools** | init, config, pull, Open Dashboard, mcp start, extension (status / stats), update |
 
 The command palette and Commands tree also include [CI pipeline generators](/cli/ci-cd#generating-a-pipeline--sfdt-ci-init)
-for all four providers (GitHub, GitLab, Azure, Bitbucket) — monitor, deploy, **release**, and
-**scratch** workflow types.
+for all four providers (GitHub, GitLab, Azure, Bitbucket) — monitor, deploy, **release**,
+**scratch**, and **agent-test gate** workflow types. For the agent-test gate, append `--agent`,
+`--agent-version` and `--spec`.
+
+- **Doctor** runs the environment checks (`sfdt doctor --core`). The checks for the browser extension
+  are a separate entry, **SFDT: Run Doctor (browser-extension bridge)**, which expects `sfdt ui` to run.
+- **Smart Deploy — Validate & Review** shows the delta and the result. When it passed with tests against
+  production, **Deploy now** promotes that validated job instead of running the tests again.
+- **▶ Run agent test** appears on both kinds of agent test definition (`AiTestingDefinition` and
+  `AiEvaluationDefinition`).
+- **SFDT: Run This Test Class** is in the command palette. The CodeLens on Apex test classes was removed
+  in 0.8.0; the Salesforce Apex extension has its own.
 
 ## Running, copying, and docs
 

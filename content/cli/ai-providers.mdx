@@ -38,15 +38,19 @@ npm install -g @anthropic-ai/claude-code
 Claude runs interactively and can read your repository files directly via tools, giving it full
 project context. No API key goes in sfdt config — Claude Code handles its own auth.
 
+Since 0.30.0 sfdt starts Claude with `--setting-sources user`: your own settings apply, but the
+project's settings, hooks, `.mcp.json` and `CLAUDE.md` are not loaded, so a repository you cloned cannot
+run its hooks through sfdt. If Claude reports an unknown option, update Claude Code.
+
 <Callout type="warning">
   Claude's interactive mode is **not suitable for CI**. Use Gemini or OpenAI for CI-based AI.
 </Callout>
   </Tabs.Tab>
   <Tabs.Tab>
-Requires the [Gemini CLI](https://www.npmjs.com/package/@google/gemini-cli):
+Requires the [Gemini CLI](https://www.npmjs.com/package/@google/gemini-cli), version 0.40.0 or later:
 
 ```bash
-npm install -g @google/gemini-cli
+npm install -g @google/gemini-cli@latest
 ```
 
 ```json
@@ -54,6 +58,13 @@ npm install -g @google/gemini-cli
 ```
 
 Authentication and model selection are handled by the Gemini CLI. Suitable for CI.
+
+Since 0.30.1 sfdt refuses an older Gemini CLI, because it runs the hooks and MCP servers in a project's
+`.gemini/settings.json` without asking. From 0.40.0, Gemini CLI does not run in a folder you have not
+trusted: start `gemini` in the project once and accept the prompt. If you turned its
+[Trusted Folders](https://github.com/google-gemini/gemini-cli/blob/main/docs/cli/trusted-folders.md)
+setting off, a project's hooks still run. Turn it back on before you run sfdt's AI features in a
+repository you did not write.
   </Tabs.Tab>
   <Tabs.Tab>
 Requires the [Codex CLI](https://www.npmjs.com/package/@openai/codex):
@@ -80,7 +91,7 @@ For any OpenAI-compatible endpoint, set `ai.provider` to `http` — no CLI to in
 
 Unlike the three CLI providers, `http` is plain text-completion and **cannot run tools**, so
 commands pre-gather context for it. Prompt content is passed through `redactSensitiveData` before
-it's sent. The bounded auto-fix loop (`deploy --smart --ai-fix` with `ai.agent.allowWrite`) is
+it's sent. The bounded auto-fix loop (`deploy --smart --ai-fix` with `SFDT_ALLOW_AI_WRITE=1`) is
 CLI-providers-only for this reason.
 
 ### Gateway headers

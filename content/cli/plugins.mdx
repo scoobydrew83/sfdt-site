@@ -1,6 +1,6 @@
 ---
 title: Plugins
-description: Extend the SFDT CLI with custom subcommands via npm sfdt-plugin-* packages, local scripts, or an explicit plugin list.
+description: Add your own commands next to sfdt as a Salesforce CLI plugin. The sfdt plugin system was removed in 0.30.0.
 ---
 
 import { Callout } from 'nextra/components'
@@ -8,167 +8,44 @@ import { Callout } from 'nextra/components'
 # Plugins
 
 <Callout type="warning">
-  **Deprecated (since 0.29.0).** The sfdt plugin system (`sfdt plugin create`, `plugins` and
-  `pluginOptions` in `.sfdt/config.json`) is deprecated and will be removed in a future release.
-  Nothing is removed yet: plugins still load, and it keeps working until then. `sfdt plugin create`
-  and the loader (when `plugins` is set or `pluginOptions.autoDiscover` is on) print one notice per
-  run on stderr, so `--json` output on stdout is unchanged.
-
-  Build an sf plugin instead: scaffold it with `sf dev generate plugin` (the first run installs
-  `@salesforce/plugin-dev`) and install it for local use with `sf plugins link`.
-
-  One real difference: sf plugins are installed **per user, not per project**, so every developer
-  and every CI runner must install or link the plugin. `sf plugins install` asks for confirmation
-  before it installs an unsigned plugin that is not on the sf allowlist, and an unanswered prompt
-  cancels the install after 30 seconds, so CI should add the plugin to the allowlist before
-  installing it:
-
-  ```bash
-  sf plugins trust allowlist add --name <npm-package-name>
-  ```
-
-  That command writes `unsignedPluginAllowList.json` in the user's sf config directory:
-  `$SF_CONFIG_DIR` if set, otherwise `$XDG_CONFIG_HOME/sf` if that is set, otherwise
-  `~/.config/sf` on Linux and macOS or `%LOCALAPPDATA%\sf` on Windows. `sf plugins link` does no
-  signature check. (Checked against Salesforce CLI 2.161.16.)
+  **The sfdt plugin system was removed in 0.30.0** (deprecated since 0.29.0). `sfdt plugin create`,
+  the loader for `sfdt-plugin-*` packages and `.sfdt/plugins/` files, and the `plugins` and
+  `pluginOptions` keys in `.sfdt/config.json` are gone.
 </Callout>
 
-SFDT plugins extend the CLI with new subcommands using Commander.js. A plugin is a Node.js **ESM
-module** that exports a single `register` function.
+To add your own commands, build a Salesforce CLI plugin.
 
-## The contract
+## If your project used sfdt plugins
 
-```js
-/**
- * @param {import('commander').Command} program
- */
-export function register(program) {
-  program
-    .command('my-command')
-    .description('What this command does')
-    .option('--flag <value>', 'Description')
-    .action(async (options) => {
-      // implementation
-    });
-}
-```
+A config that still has `plugins` or `pluginOptions` loads as before and sfdt ignores the keys. It
+says so on stderr only when `plugins` names a package or `pluginOptions.autoDiscover` is `true`. Delete
+the keys to silence it, and move each command to an sf plugin.
 
-The `program` argument is the root Commander instance. Call `.command()` to add subcommands.
-
-<Callout type="warning">
-  Do **not** call `program.parse()` or `program.parseAsync()` — the CLI entry point handles that
-  after all plugins load.
-</Callout>
-
-## Loading sources & precedence
-
-Plugins load in this order, before CLI argument parsing:
-
-### 1. Explicit packages (`config.plugins[]`)
-
-```json
-{ "plugins": ["sfdt-plugin-my-thing", "@myorg/sfdt-plugin-deploy-ext"] }
-```
-
-Resolved from the **project's** `node_modules/`, not the global sfdt install. Explicit plugins
-that fail to load print a warning but never abort startup.
-
-<Callout type="warning">
-  **Since 0.22.0, `plugins[]` requires an opt-in.**
-
-  ```bash
-  export SFDT_ALLOW_UNSAFE_CONFIG=1
-  ```
-
-  Without it the entries are refused and sfdt prints what it skipped. `.sfdt/config.json` is
-  normally committed, so it arrives with whatever repository you cloned — and these entries are
-  `import()`ed at startup, *before* argument parsing, so any `sfdt` command at all (including
-  `sfdt --version`) would run that code.
-
-  The opt-in is an environment variable rather than a config key on purpose: a key inside
-  `config.json` would be set by whoever wrote that file. Put the export in your shell profile or
-  the CI job that needs the plugin — never in the repo's own config.
-
-  **This supersedes the 0.20.0 rule.** 0.20.0 rejected path-shaped specifiers (anything starting
-  with `.`, `/`, or `~`, containing a `\` or a Windows drive letter, or containing a `..`
-  segment). That rule still applies — package specifiers only, though scoped names and package
-  subpaths remain fine — but on its own it did **not** close the hole: a plain package name still
-  resolved out of the cloned repository's own `node_modules/`, so a repo could vendor its payload
-  and skip the path check entirely. The 0.22.0 opt-in is what actually closes it.
-</Callout>
-
-### 2. Auto-discovered packages (`pluginOptions.autoDiscover`)
-
-```json
-{ "pluginOptions": { "autoDiscover": true } }
-```
-
-When enabled, sfdt scans `node_modules/` for packages named `sfdt-plugin-*` (including scoped
-`@org/sfdt-plugin-*`) and loads them automatically.
-
-<Callout type="warning">
-  Auto-discovery is **off by default** — it executes arbitrary project-local code before CLI
-  parsing. Only enable it when you control the packages in your project.
-
-  **Since 0.22.0 it also requires `SFDT_ALLOW_UNSAFE_CONFIG=1`**, for the same reason as
-  `plugins[]` above and covering both of its sources: every `sfdt-plugin-*` in `node_modules/`
-  **and** every file in `.sfdt/plugins/`. Setting `autoDiscover: true` in a committed
-  `config.json` is not sufficient on its own — otherwise a cloned repo could flip one boolean and
-  ship its own `node_modules/sfdt-plugin-*`.
-</Callout>
-
-### 3. Local files (`.sfdt/plugins/*.js`)
-
-Also requires `pluginOptions.autoDiscover: true`. Any `.js`/`.mjs` file in `.sfdt/plugins/` is
-loaded as a local plugin:
-
-```
-.sfdt/
-  plugins/
-    custom-deploy.js   ← loaded automatically when autoDiscover is true
-```
-
-## Scaffold a plugin
+## Build an sf plugin
 
 ```bash
-sfdt plugin create my-plugin --description "My custom command" --author "you@example.com"
+sf dev generate plugin     # the first run installs @salesforce/plugin-dev
+sf plugins link            # install it for local use, from the plugin's folder
 ```
 
-Deprecated: prints a notice on stderr and still scaffolds. For new work use
-`sf dev generate plugin` (see the notice at the top of this page).
+One real difference: sf plugins are installed **per user, not per project**. Commands a repository
+carried in `.sfdt/plugins/` no longer reach everyone who clones it, so every developer and every CI
+runner must install or link the plugin.
 
-## Minimal example
-
-```js
-// sfdt-plugin-hello/index.js
-export function register(program) {
-  program
-    .command('hello')
-    .description('Print a greeting')
-    .option('--name <name>', 'Who to greet', 'world')
-    .action((options) => {
-      console.log(`Hello, ${options.name}!`);
-    });
-}
-```
-
-Install it in your Salesforce project and list it:
+`sf plugins install` asks for confirmation before it installs an unsigned plugin that is not on the sf
+allowlist, and an unanswered prompt cancels the install after 30 seconds. In CI, add the plugin to the
+allowlist first:
 
 ```bash
-npm install --save-dev sfdt-plugin-hello
+sf plugins trust allowlist add --name <npm-package-name>
 ```
 
-```json
-{ "plugins": ["sfdt-plugin-hello"] }
-```
+That command writes `unsignedPluginAllowList.json` in the user's sf config directory:
+`$SF_CONFIG_DIR` if set, otherwise `$XDG_CONFIG_HOME/sf` if that is set, otherwise `~/.config/sf` on
+Linux and macOS or `%LOCALAPPDATA%\sf` on Windows. `sf plugins link` does no signature check.
+(Checked against Salesforce CLI 2.161.16.)
 
-## Error handling
-
-Plugin failures are **warnings, never crashes**. If a plugin throws during load, sfdt prints a
-warning and continues — the CLI stays fully functional.
-
-## Naming rules
-
-- npm packages must start with `sfdt-plugin-` for auto-discovery.
-- Scoped `@yourorg/sfdt-plugin-name` also qualifies for auto-discovery.
-- Any name works when listed explicitly in `config.plugins[]`.
+<Callout type="info">
+  [`@sfdt/plugin`](/cli/sf-plugin), which runs every sfdt command as `sf sfdt <command>`, is a
+  different thing and stays.
+</Callout>

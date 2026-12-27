@@ -65,9 +65,9 @@ sfdt audit --json | jq '.status'          # 0 when healthy
 
 ## Generating a pipeline — `sfdt ci init`
 
-`sfdt ci init` generates a ready-to-run pipeline for your Git provider — four workflow types:
+`sfdt ci init` generates a ready-to-run pipeline for your Git provider — six workflow types:
 scheduled **org monitoring**, PR **smart-deploy validation**, approval-gated **release
-deploys**, and **scratch-org CI**.
+deploys**, **scratch-org CI**, an **agent-test gate**, and a daily **evidence archive**.
 
 ```bash
 sfdt ci init --provider github --type monitor --cron "0 6 * * *"
@@ -77,6 +77,9 @@ sfdt ci init --provider github --type release --branch main --environment produc
 sfdt ci init --provider azure --type scratch --org my-devhub
 sfdt ci init --provider github --type scratch --org my-devhub --snapshot my-snapshot
 sfdt ci init --provider github --type deploy --runner action   # one-step workflows via the GitHub Action
+sfdt ci init --provider github --type agent-test --org uat \
+  --agent Support_Agent --agent-version 3 --spec Support_Agent_Test
+sfdt ci init --provider github --type archive
 sfdt ci init --provider bitbucket --type deploy --print        # print instead of write
 ```
 
@@ -86,7 +89,10 @@ accepts `--auth` and `--runner`).
 | Flag | Default | Notes |
 |---|---|---|
 | `--provider <name>` | (required) | `github` \| `gitlab` \| `azure` \| `bitbucket` |
-| `--type <type>` | `monitor` | `monitor` (scheduled health) \| `deploy` (PR validation) \| `release` (real deploy) \| `scratch` (scratch-org CI) |
+| `--type <type>` | `monitor` | `monitor` (scheduled health) \| `deploy` (PR validation) \| `release` (real deploy) \| `scratch` (scratch-org CI) \| `agent-test` (Agentforce agent test gate on PRs) \| `archive` (daily `sfdt audit archive`) |
+| `--agent <apiName>` | — | Agent-test only: the agent to activate before the test |
+| `--agent-version <n>` | — | Agent-test only: the agent version to activate |
+| `--spec <apiName>` | — | Agent-test only: the agent test to run (`AiTestingDefinition` or `AiEvaluationDefinition`) |
 | `--auth <method>` | config `ci.authMethod` or `jwt` | `jwt` \| `sfdx-url` — swaps the generated auth steps and the documented secrets. `sfdx-url` still works but prints a warning (also in the `--json` result as `warnings` and in the generated file's header): a stored auth URL can stop working under Refresh Token Rotation |
 | `--runner <name>` | config `ci.runner` or `npx` | `npx` \| `docker` \| `action`. `docker` (GitLab/Bitbucket only): job runs on `ghcr.io/scoobydrew83/sfdt:latest` — no per-run CLI installs. `action` (GitHub only; monitor/deploy/release): one `uses: scoobydrew83/sfdt@v0` step replaces setup/auth — see [GitHub Action](/cli/github-action). Scratch is excluded from `action` because it drives raw `sf` commands with their own always-run cleanup |
 | `--cron <expr>` | `0 6 * * *` | Schedule for monitor workflows |
@@ -98,7 +104,7 @@ accepts `--auth` and `--runner`).
 | `--snapshot <name>` | — | Scratch only, optional: create the scratch org from this Dev Hub snapshot (`sf org create scratch --snapshot`) instead of the definition file. No definition file is passed, and `--definition-file` with `--snapshot` is refused. Without it the pipeline is unchanged |
 | `--pr-comment` | off | Deploy only: the validation runs `sfdt deploy --smart --dry-run --pr-comment`, so its result reaches the pull request as one comment updated on every push, with the token wiring each provider needs (see [`sfdt pr comment`](/cli/commands/core#sfdt-pr)). A failed comment never fails the validation |
 | `--code-analyzer-action` | off | GitHub deploy only: also run Salesforce's official `forcedotcom/run-code-analyzer@v2` action beside the sfdt SARIF upload (job summary, per-severity step outputs, a results artifact and a pull request review); the workflow gains `pull-requests: write`. Without the flag the workflow is unchanged |
-| `--node <version>` | `22` | Node.js version for the CI runner — **@sfdt/cli requires Node ≥ 22.15** |
+| `--node <version>` | `22` | Node.js version for the CI runner — **@sfdt/cli requires Node ≥ 22.19** |
 | `--out` | provider convention | Output path override |
 | `--print` | — | Print to stdout instead of writing |
 | `--force` | — | Overwrite an existing file |
@@ -127,6 +133,20 @@ accepts `--auth` and `--runner`).
   scratch template carries `SF_SCRATCH_SIGNUP_CONNECTED_APP` and `SF_SCRATCH_SIGNUP_CALLBACK_URL`,
   commented out, on the create step — uncomment them for a Dev Hub authorised through an External
   Client App (see [CI Authentication](/cli/ci-authentication#scratch-org-ci-and-the-dev-hub)).
+- **`agent-test`** — activates the named agent version, then runs
+  [`sfdt agent-test`](/cli/commands/testing-quality#sfdt-agent-test) with a 100% threshold, two resume
+  attempts and two re-runs, and hands the JUnit result to the provider. The agent and its test must
+  already be deployed. Point it at a sandbox.
+- **`archive`** — runs `sfdt audit archive --notify --json` every day and carries the
+  [evidence archive](/cli/commands/org-health#the-evidence-archive-archive) from run to run. Not
+  available with `--runner action`.
+
+<Callout type="warning">
+  **The evidence archive is personal data, and it is stored as a pipeline artifact** (repository Downloads
+  on Bitbucket, only with `SFDT_BITBUCKET_TOKEN`). On GitHub, everyone who can read the repository can
+  open it: do not use `--type archive` in a public repository. On Azure, set `SFDT_ARCHIVE_FIRST_RUN` to
+  `true` for the first run only, then delete it. These templates have not been run on their providers yet.
+</Callout>
 
 ### Release approval gating, per provider
 
@@ -221,6 +241,21 @@ sfdt ci doctor --no-login --json                 # static checks only
 
 Status is `ok`, `warn`, `fail`, `error` or `skip`. The command exits `1` only when a check fails.
 Secret values are replaced with `<redacted>` in every detail.
+
+## Describing the pipeline — `sfdt ci describe`
+
+`sfdt ci describe` prints the project's pipeline rules in one read-only document, so an agent or a
+pipeline step does not have to parse `.sfdt/` itself. It never reads secret values and never contacts an
+org.
+
+```bash
+sfdt ci describe          # summary for the terminal
+sfdt ci describe --json   # the full description in the JSON envelope
+```
+
+It covers the `project`, the `targets` from `.sfdt/environments.json`, the quality `gates`, the `ci`
+sign-in settings with the names of the secrets they need, the `release` directories, and the
+`pipelines` files that exist.
 
 ## GitHub Actions
 

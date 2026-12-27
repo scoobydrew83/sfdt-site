@@ -24,11 +24,16 @@ sfdt deploy --smart --pr-comment                   # decorate the PR with the re
 
 1. **Delta** — computes changed metadata between `--delta-base` (default `main`, or
    `deployment.smart.deltaBase`) and `--delta-head` (default `HEAD`) using the same engine as
-   `sfdt manifest`. Additive and destructive changes are separated automatically.
+   `sfdt manifest`. Every package directory of `sfdx-project.json` is compared, not only the default
+   one. Additive and destructive changes are separated automatically. A changed file with
+   no metadata type stops the run before any deploy; add it to `.forceignore` if it is not metadata
+   (see [`sfdt manifest`](/cli/commands/metadata#sfdt-manifest)).
 2. **Overwrite protection** — members listed in `package-no-overwrite.xml` (configurable;
    `*` wildcard supported) are removed from the deploy so they're never overwritten.
 3. **Smart test selection**:
-   - Production (or `--prod`/`assumeProd`) → `RunLocalTests`, never downgraded.
+   - Production (or `--prod`/`assumeProd`) → `RunLocalTests`, never downgraded. The org itself is
+     asked (`Organization.IsSandbox`): only a sandbox or scratch org is not production. A Developer
+     Edition org, and an org that cannot be asked, count as production.
    - No impacting metadata changed (Apex/triggers/flows) → `NoTestRun`.
    - Only Apex **test** classes changed → `RunSpecifiedTests` (those tests).
    - Any other impacting change → `RunLocalTests`.
@@ -50,8 +55,8 @@ sfdt deploy --smart --pr-comment                   # decorate the PR with the re
   **Agentforce metadata is delta-aware.** The manifest engine recognises Agentforce / Einstein
   agent types — `Bot`, `BotVersion` (member `Bot.Version`), `GenAiPlanner`, `GenAiPlannerBundle`,
   `GenAiPlugin`, `GenAiFunction`, `GenAiPromptTemplate`, `AiEvaluationDefinition`, and
-  `AiAuthoringBundle` (the Agent Script authoring bundle). Previously these changes mapped to
-  UNKNOWN and were silently dropped from `deploy --smart` deltas and `sfdt manifest` output.
+  `AiAuthoringBundle` (the Agent Script authoring bundle). Since 0.30.0 types come from the
+  Salesforce metadata registry, so every type the Salesforce CLI deploys is covered.
 </Callout>
 
 ## Options
@@ -64,11 +69,41 @@ sfdt deploy --smart --pr-comment                   # decorate the PR with the re
 | `--prod` | Treat the target as production (never downgrade tests) |
 | `--dry-run` | Validate only (no changes applied) |
 | `--ai-deps` | Run AI dependency cleanup on the computed delta first |
-| `--ai-fix` | On failure, run AI deploy-error analysis (or the auto-fix loop, below) |
+| `--ai-fix` | On failure, run AI deploy-error analysis (or the auto-fix loop, below). The run keeps the deploy's own exit code |
 | `--max-turns <n>` | Auto-fix iteration cap (overrides `ai.agent.maxTurns`) |
 | `--pr-comment` | Post the delta + outcome to the current PR as one sticky comment, updated on each run instead of added (GitHub through `gh`, GitLab, Azure DevOps or Bitbucket) |
 | `--notify` | Dispatch `deploy-success` / `deploy-failure` through configured notification channels after the run (see below) |
 | `--agent` | Non-interactive mode (AI prompts never block on input) |
+| `--json` | Print the outcome as one JSON envelope on stdout: the delta, test level, production flag, validation job id, `notDeleted` and what `sf` reported |
+
+## Quick deploy after a validation
+
+After a `--dry-run` against production that passed with tests, sfdt prints the validation job id and
+the command that deploys that job without running its tests again:
+
+```text
+  Validation job: 0Af...
+  To deploy this validated job without running its tests again: sf project deploy quick --job-id 0Af... --target-org prod
+```
+
+The job id is valid for 10 days from the start of the validation. No command is offered for a sandbox
+or for a check that ran no tests.
+
+## Deploy advisories
+
+Salesforce can return advisories with a deploy or validation, for example `ApexApiVersionRetirement`
+for Apex saved at a retiring API version. List the codes that must stop a run in
+`deployment.advisories.failOn` (`"*"` for any; the default `[]` gates nothing):
+
+```json
+{ "deployment": { "advisories": { "failOn": ["ApexApiVersionRetirement"] } } }
+```
+
+With `--pr-comment`, `--notify` or a non-empty `failOn`, the run reads the advisories of its own job and
+adds them to the comment and the notification. The gate fails closed: when `failOn` lists something and
+the advisories cannot be read, the run fails with the reason. On a real deploy the gate cannot undo what
+Salesforce already deployed, so use it on the validation. [`sfdt preflight`](/cli/commands/core#sfdt-preflight)
+reads the saved advisories too.
 
 ## Configuration
 
@@ -109,14 +144,15 @@ runs say "Validation (check-only)". When no channels are configured it warns ins
 `--ai-fix` captures the failure output and runs the editable `deploy-error` prompt to explain the
 failure and suggest fixes (read-only).
 
-When `ai.agent.enabled` **and** `ai.agent.allowWrite` are set (CLI providers only — the `http`
-provider can't run tools), `--ai-fix` instead runs a **bounded coding-agent auto-fix loop**: the
+With `SFDT_ALLOW_AI_WRITE=1` in your environment (CLI providers only — the `http` provider can't run
+tools), `--ai-fix` instead runs a **bounded coding-agent auto-fix loop**: the
 agent edits the repo, re-validates via a dry-run each turn, and stops on success or after
 `maxTurns`. It never deploys, the failure text is redacted before prompting, and everything
-defaults off.
+defaults off. The config keys `ai.agent.enabled` and `ai.agent.allowWrite` are still accepted but do
+nothing: `.sfdt/config.json` is committed, so a cloned repository must not be able to grant write access.
 
 ```jsonc
-{ "ai": { "agent": { "enabled": false, "maxTurns": 3, "allowWrite": false } } }
+{ "ai": { "agent": { "maxTurns": 3 } } }
 ```
 
 <Callout type="warning">
