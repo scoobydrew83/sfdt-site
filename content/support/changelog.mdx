@@ -17,6 +17,69 @@ repository; this page summarizes recent highlights.
   [Extension `CHANGELOG.md`](https://github.com/scoobydrew83/sfdt/blob/main/extension/CHANGELOG.md)
 </Callout>
 
+## `@sfdt/cli` — 0.30.0
+
+Removes what 0.29.0 deprecated, asks the org itself whether it is production, and adds caller and
+evidence audits, a flow map and an agent test gate. Before you upgrade:
+
+- **Node.js 22.19.0 or later is required.** See [Requirements](/getting-started/requirements).
+- **A changed file with no metadata type now stops `sfdt manifest`, `deploy --smart`, `retrofit` and
+  `release`** instead of being left out. Add it to `.forceignore` if it is not metadata. See
+  [`sfdt manifest`](/cli/commands/metadata#sfdt-manifest).
+- **Removed:** `deploy --managed`, `test --legacy`, `test --analyze`, `quality --tests`,
+  `quality --generate-stubs`, `quality --dry-run`, the MCP input `generateStubs`, and the
+  [plugin system](/cli/plugins).
+- **Sandboxes and production are told apart by asking the org.** Smart deploys to a sandbox use the
+  delta's test level, and guarded commands ask for `--production` only when the org is not a sandbox
+  or scratch org. A Developer Edition org counts as production. See [Smart deploy](/cli/smart-deploy).
+- **MCP:** `sfdt_deploy` always deploys (use `sfdt_validate` for a check-only run), several tools return
+  the whole envelope, and a write to an org that is not a sandbox needs a person's agreement. New
+  `--toolsets` and `--read-only`. See [MCP server](/cli/mcp#who-confirms-a-write).
+- **Security:** sfdt starts Claude without the project's own settings, hooks, `.mcp.json` and
+  `CLAUDE.md`. See [AI providers](/cli/ai-providers#providers).
+- **`monitor backup` writes one folder per run,** reports what is in it, and refuses a
+  `monitoring.backupDir` outside the project or inside a package directory. See
+  [`sfdt monitor`](/cli/commands/org-health#sfdt-monitor).
+
+New:
+
+- **`sfdt audit callermap`** lists the callers an API retirement affects, and **`sfdt audit archive`**
+  keeps the logs Salesforce deletes. See [Org health commands](/cli/commands/org-health).
+- **`sfdt flow map`**, and `flow scan --fail-on` / `--min-score` as a CI gate. See
+  [`sfdt flow`](/cli/commands/metadata#sfdt-flow).
+- **An Agentforce agent test gate:** `sfdt agent-test` covers both Salesforce runners and adds re-runs,
+  resume, scorer thresholds and JUnit output. See
+  [`sfdt agent-test`](/cli/commands/testing-quality#sfdt-agent-test).
+- **CI:** `sfdt ci init --type agent-test` and `--type archive`, and `sfdt ci describe`. See
+  [CI/CD](/cli/ci-cd).
+- **Smart deploy** keeps the validation job id for a quick deploy and can gate on Salesforce's
+  [deploy advisories](/cli/smart-deploy#deploy-advisories).
+- **`sfdt init` and `sfdt release` run without prompts,** `sfdt pull` retrieves named metadata, and
+  `deploy`, `preflight`, `manifest` and `test` print `--json`. See [Core commands](/cli/commands/core).
+- **Deprecated (still working):** the [native messaging host](/chrome-extension/bridge), the `cursor`,
+  `codex` and `windsurf` targets of [`sfdt skills export`](/cli/skills) (use `agents`), and the
+  `sf-lwc` and `sf-apex-review` skills.
+
+## `@sfdt/extension` — 0.19.0
+
+- **Deploy, Rollback, Activate and Deactivate change only the org open in the tab,** and need
+  `@sfdt/cli` 0.30.0 or later. Deactivate asks first. See [Bridge](/chrome-extension/bridge).
+- **Flow Trigger Explorer Enhancer is now part of Trigger Conflicts,** which shows each flow's trigger
+  order and flags only groups whose order is not fully set or known. See
+  [Features](/chrome-extension/features).
+- Flow Scanner and Run Health Check flag unused resources, unreachable elements and more; affected
+  flows score lower.
+- The native messaging host is deprecated; `sfdt ui` is the supported connection.
+
+## `sfdt.sfdt-devtools` (VS Code) — 0.8.0
+
+- **Needs VS Code 1.129 or later.** Also published to Open VSX. See
+  [Installation](/vscode-extension/installation).
+- **The sfdt MCP server is available in chat** for a Salesforce DX project.
+- **Deploy now** promotes the validated job after a production validation that passed with tests.
+- The agent test CodeLens covers both definition types and there are agent test gate pipelines; the
+  "Run test class" CodeLens is removed. See [Commands](/vscode-extension/commands).
+
 ## `@sfdt/cli` — 0.29.0
 
 Brings sfdt in line with the Salesforce platform at the end of 2026, and starts three

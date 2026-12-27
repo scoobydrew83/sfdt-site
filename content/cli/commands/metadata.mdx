@@ -11,9 +11,9 @@ import { Callout } from 'nextra/components'
 
 ## `sfdt manifest`
 
-Generates a `package.xml` from a git diff. Understands Salesforce metadata file naming to map
-changed files to their types and member names. Optionally runs AI to flag likely missing
-dependencies.
+Generates a `package.xml` from a git diff. Changed files are resolved to metadata types and member
+names through the Salesforce metadata registry (the library the Salesforce CLI itself uses), so
+every type the CLI deploys is covered. Optionally runs AI to flag likely missing dependencies.
 
 ```bash
 sfdt manifest                                    # diff main...HEAD → preview-package.xml
@@ -36,9 +36,10 @@ sfdt manifest --ai-cleanup                       # run AI dependency check
 | `--package <name\|all>` | Scope the diff to one package directory (matched by last path segment) |
 | `--output <path>` | Output path, overriding the computed path |
 | `--destructive <path>` | Also write a `destructiveChanges.xml` for deleted components |
-| `--ai-cleanup` | Run AI dependency analysis on the manifest |
+| `--ai-cleanup` | Run AI dependency analysis on the manifest. Without a terminal (CI, a pipe, the MCP server) it runs only with this flag, asks the AI once and prints the answer |
 | `--no-ai-cleanup` | Skip AI analysis even when `features.ai` is on |
 | `--print` | Print to stdout instead of writing a file |
+| `--json` | Print the files written, the members per type, the ignored files and the components not deleted (`notDeleted`) as one JSON envelope |
 
 **Output filename convention:**
 
@@ -55,6 +56,22 @@ sfdt manifest --ai-cleanup                       # run AI dependency check
   branch tip directly. The `--name` value must start with an alphanumeric character.
 </Callout>
 
+<Callout type="warning">
+  **Since 0.30.0 a changed file with no metadata type is an error.** `sfdt manifest` lists the files,
+  writes nothing and exits `1`; before, the file was left out and the deploy went ahead without it. If
+  the file is not metadata, add it to `.forceignore`, which is now honoured. The same rule applies to
+  `sfdt deploy --smart`, `sfdt retrofit`, `sfdt release` and the dashboard. Changed files of the four
+  Data Cloud types no `package.xml` can list (a `d360` folder) stop these commands too: deploy those
+  from source with `sf project deploy start --source-dir`.
+</Callout>
+
+**Deletions.** A component goes into `destructiveChanges.xml` only when nothing at the head ref can be
+that component, in any package directory. A git rename deletes the old name and adds the new one,
+deleting one file of a bundle that still exists redeploys the bundle, and a rename that changes only
+the case of a name deletes nothing. A removed component that the source may still hold is **not**
+deleted and is listed with the reason. Custom labels are handled one by one: added and changed labels
+are in the manifest, a removed label goes to the destructive list.
+
 See [Multi-package projects](/cli/workflows/multi-package) for the scoped workflow.
 
 ---
@@ -69,7 +86,18 @@ sfdt pull             # incremental — only changed components
 sfdt pull --full      # force a full retrieve and rebuild the cache
 sfdt pull --status    # show cache status (last pull time, component counts)
 sfdt pull --dry-run   # preview without writing
+sfdt pull --metadata ApexClass:MyClass --org uat   # exactly this metadata, from this org
 ```
+
+| Option | Description |
+|---|---|
+| `--metadata <Type[:Name]>` | Retrieve exactly this metadata, without the cache; repeatable |
+| `--manifest <file>` | Retrieve exactly the metadata of this `package.xml`, without the cache |
+| `--org <alias>` | With `--metadata` or `--manifest`: org to retrieve from (default `config.defaultOrg`) |
+| `--json` | With `--metadata` or `--manifest`: the files that were written, as a JSON envelope. A component the org could not give is an error |
+
+Every retrieve **overwrites the local files** of that metadata. `sfdt pull` always names the org it
+reads from, so the Salesforce CLI's own default org is not used.
 
 What gets pulled is defined in `.sfdt/pull-config.json`:
 
@@ -256,8 +284,8 @@ sfdt soql sosl "FIND {Acme} IN ALL FIELDS RETURNING Account(Id, Name)"
 
 | Subcommand | Description |
 |---|---|
-| `search [term]` | Find sObjects by case-insensitive name substring (`--category all\|custom\|standard`, `--limit <n>`) |
-| `describe <sobject>` | Fields (type, picklists, references), key prefix, child relationships (`--filter <term>`, `--tooling`) |
+| `search [term]` | Find sObjects by case-insensitive name substring (`--category all\|custom\|standard`, `--limit <n>`), with approximate record counts |
+| `describe <sobject>` | Fields (type, picklists, references), key prefix, child relationships, and the approximate record count with a hint for objects over 200,000 records (`--filter <term>`, `--tooling`) |
 | `relationships <sobject>` | Parent lookups (dot notation) and child relationships (subqueries) (`--direction parent\|child\|both`) |
 | `validate <query>` | Local static checks plus an org `LIMIT 0` round-trip; exits non-zero when invalid (`--local-only`, `--tooling`) |
 | `plan <query>` | Org query plans via the REST explain endpoint — the query is never executed (`--api-version <ver>`) |
@@ -307,7 +335,7 @@ sfdt retrofit --source prod --target uat --metadata "CustomField,ValidationRule,
 | `--no-deploy` | Retrieve and commit, but do not deploy to a target |
 | `--execute` | Perform a real deploy to the target (default is validate-only) |
 | `--skip-preflight` | Skip preflight checks before deploying |
-| `--json` | Structured output |
+| `--json` | One JSON envelope on stdout; progress goes to stderr. `deployed` is true only after a real deploy |
 
 The default metadata set covers what admins typically change in an org directly: `CustomField`,
 `ValidationRule`, `Layout`, `CustomLabel`, `RecordType`, `QuickAction`, `FlexiPage`,
@@ -329,8 +357,9 @@ including the cross-org release-mismatch check.
 ## `sfdt flow`
 
 Flow-specific analyses, powered by the same `@sfdt/flow-core` engine as the Chrome extension —
-so a Flow scores identically in the CLI, the dashboard, and the extension. Two subcommands:
-`scan` and `conflicts`.
+so a Flow scores identically in the CLI, the dashboard, and the extension. Three subcommands:
+`scan`, `conflicts` and `map`. For Flow files in your repository, use Salesforce Code Analyzer, which
+[`sfdt quality`](/cli/commands/testing-quality#sfdt-quality) already runs.
 
 ### `sfdt flow scan`
 
@@ -342,6 +371,8 @@ sfdt flow scan
 sfdt flow scan --org staging
 sfdt flow scan --output reports/flows.json
 sfdt flow scan --json
+sfdt flow scan --fail-on high        # CI gate: exit 1 when any flow has a high-severity issue
+sfdt flow scan --min-score 70        # CI gate: exit 1 when any flow scores below 70
 ```
 
 | Option | Description |
@@ -349,15 +380,24 @@ sfdt flow scan --json
 | `--org <alias>` | Org alias (defaults to `config.defaultOrg`) |
 | `--output <file>` | Write the report to this path (default `logs/flow-scan-latest.json`) |
 | `--json` | Emit the report to stdout instead of writing a file |
+| `--fail-on <severity>` | Exit `1` when any flow has an issue of this severity or higher: `info`, `low`, `medium` or `high` |
+| `--min-score <score>` | Exit `1` when any flow scores below this number (`0`–`100`) |
 
 The terminal summary shows the flow count, average health score, total errors, and the five
-worst-scoring flows.
+worst-scoring flows. With `--fail-on` or `--min-score` the gate fails closed: a flow that could not
+be read fails it too.
+
+Since 0.30.0 the scan also flags unused resources, elements that cannot be reached from the start,
+loops with no next-value connector, and External Services callouts and wait elements in triggered
+flows. Where Code Analyzer's Flow engine has a rule for the same thing, the finding names it
+(`codeAnalyzerRule`).
 
 ### `sfdt flow conflicts`
 
 Lists record-triggered Flow groups that fire on the **same object + timing + event** — the
-classic "two before-save flows on Account update" situation where execution order is
-non-deterministic. Report written to `logs/flow-conflicts-latest.json`.
+classic "two before-save flows on Account update" situation — in the order Salesforce documents:
+trigger order values 1 to 1,000, then flows without a value, then 1,001 to 2,000, ties by API name.
+Report written to `logs/flow-conflicts-latest.json`.
 
 ```bash
 sfdt flow conflicts
@@ -371,10 +411,27 @@ sfdt flow conflicts --org production --json
 | `--json` | Emit the report to stdout instead of writing a file |
 
 <Callout type="info">
-  Each conflict group lists the flows involved with their entry-criteria summary — flows with
-  **no entry criteria** are highlighted, since they run on every record change in the group. See
+  **A group is flagged only when its order is not fully set or not fully known:** a flow with no
+  trigger order value, a value shared with another flow, an order or paths that could not be read,
+  only scheduled or asynchronous paths, or a before-delete flow. Groups whose flows all have their own
+  value are listed but not flagged. Each flow is shown with its entry-criteria summary. See
   [flow-core](/guides/flow-core) for how the scoring and conflict detection work.
 </Callout>
+
+### `sfdt flow map`
+
+One cross-object view of when flows run, for CI and agents: record-triggered flows per object and
+timing with their trigger order, schedule-triggered flows with their next run in the org's time zone,
+and the Flow tests, newest results and element coverage of each active version. Report written to
+`logs/flow-map-latest.json`.
+
+```bash
+sfdt flow map
+sfdt flow map --org production --json
+```
+
+It takes the same `--org`, `--output` and `--json` options. A query that fails is listed in `errors`,
+and the rest of the map is still built.
 
 ---
 

@@ -11,7 +11,7 @@ import { Callout, Steps } from 'nextra/components'
 
 | Requirement | Notes |
 | --- | --- |
-| **VS Code** | `^1.80.0` or later |
+| **VS Code** | 1.129 or later |
 | **`@sfdt/cli`** | Installed and on your `PATH` (or set [`sfdt.cliPath`](/vscode-extension/settings)). The extension shells out to it for everything. |
 | **An initialised workspace** | A Salesforce DX project where you've run `sfdt init`, so the CLI can write its `logs/` snapshots |
 | **A default org** *(optional)* | Set via the `SFDT: Set Default Org` command or [`sfdt.defaultOrg`](/vscode-extension/settings) |
@@ -34,7 +34,9 @@ The extension is published as
 code --install-extension sfdt.sfdt-devtools
 ```
 
-Prefer not to use the Marketplace? Install from a VSIX or from source below.
+Editors built on VS Code can install the same extension from
+[Open VSX](https://open-vsx.org/extension/sfdt/sfdt-devtools). You can also install from a VSIX or from
+source below.
 
 ## From a VSIX
 

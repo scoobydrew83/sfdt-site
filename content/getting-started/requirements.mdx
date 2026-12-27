@@ -13,7 +13,7 @@ import { Callout } from 'nextra/components'
 
 | Tool | Version | Why |
 |---|---|---|
-| Node.js | ≥ 22.15.0 | Uses the built-in `node:sqlite` module (unflagged in Node 22.15) for the pull cache. |
+| Node.js | ≥ 22.19.0 | Required by the Salesforce deploy library sfdt uses; the pull cache also uses the built-in `node:sqlite` module. |
 | Salesforce CLI (`sf`) | 2.x+ | Performs all Salesforce operations; must be authenticated to your target orgs. |
 | bash | 4.0+ | Several core scripts are Bash. macOS ships bash 3 — install a newer one with `brew install bash`. |
 | jq | 1.6+ | Required by several shell scripts. |
@@ -40,12 +40,10 @@ import { Callout } from 'nextra/components'
   Tooling/REST API using your existing session.
 - **Optional** — the CLI running `sfdt ui` to unlock bridge features (deploy, rollback,
   quality scoring, AI). Without it, the 25+ standalone features still work.
-- **Optional** — the native-messaging host (`sfdt extension install-host`) if you can't keep
-  `sfdt ui` running.
 
 ## VS Code extension (`@sfdt/vscode`)
 
-- **VS Code** `^1.80.0` or newer.
+- **VS Code** 1.129 or newer.
 - **`@sfdt/cli`** installed and on your `PATH` (or point `sfdt.cliPath` at it). The extension
   is a thin UI — all work is done by the CLI.
 - A workspace folder that has been initialized with `sfdt init` (so `logs/` snapshots and
@@ -56,5 +54,4 @@ import { Callout } from 'nextra/components'
 ## Supported platforms
 
 The CLI and extensions run on **macOS** and **Linux** today. Windows support for the CLI is on
-the [roadmap](https://github.com/scoobydrew83/sfdt) (the native host already ships a Windows
-manifest). For Windows CI, use the [Docker image](/cli/docker).
+the [roadmap](https://github.com/scoobydrew83/sfdt). For Windows CI, use the [Docker image](/cli/docker).

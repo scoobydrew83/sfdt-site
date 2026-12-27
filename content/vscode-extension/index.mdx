@@ -15,9 +15,10 @@ live Status panel, the Org Health view, an org picker, the embedded dashboard, a
 theming.
 
 - **Marketplace:** [`sfdt.sfdt-devtools`](https://marketplace.visualstudio.com/items?itemName=sfdt.sfdt-devtools)
-- **Version:** `0.7.2`
+- **Open VSX:** [`sfdt.sfdt-devtools`](https://open-vsx.org/extension/sfdt/sfdt-devtools)
+- **Version:** `0.8.0`
 - **Publisher:** `sfdt`
-- **VS Code engine:** `^1.80.0`
+- **VS Code engine:** `^1.129.0`
 - **License:** Apache-2.0
 
 <Callout type="info">
@@ -36,6 +37,7 @@ The SFDT activity-bar container holds three views plus a status bar:
 | **Status** view | The active org (alias, instance URL, connection), git branch, an Org Health rollup, and `sfdt`/`sf` versions with an "update available" hint. An **org picker** switches the target org from `sf org list`. |
 | **Org Health** view | A tree of the latest `audit`, `monitor`, `scan`, and `drift` results; click a check to re-run it. Auto-refreshes when a `logs/*-latest.json` snapshot changes. |
 | **Embedded dashboard** | The full `sfdt ui` web dashboard inside an editor tab (authenticated via the CLI launch token). |
+| **MCP server in chat** | The [sfdt MCP server](/cli/mcp) is registered for VS Code chat when the first workspace folder is a Salesforce DX project or inside one. It serves that project only. |
 | **Onboarding & theming** | A welcome flow when the CLI is missing or the project isn't initialized, plus per-org window tinting (prod = red, sandbox = orange, scratch = green). |
 
 ## Next steps

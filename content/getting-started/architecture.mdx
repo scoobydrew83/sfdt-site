@@ -1,6 +1,6 @@
 ---
 title: Architecture
-description: How the CLI, the extensions, the native host, and flow-core fit together.
+description: How the CLI, the extensions, the bridge, and flow-core fit together.
 ---
 
 import { Callout, FileTree } from 'nextra/components'
@@ -17,7 +17,7 @@ or delegates to the CLI over a local, token-protected **bridge**.
 |---|---|---|
 | `@sfdt/cli` | Node.js + Bash | All Salesforce DevOps: deploy, test, quality, release, org health, AI, the web dashboard, the MCP server. |
 | `@sfdt/extension` | Chrome MV3 (WXT) | In-page productivity for Flow Builder & Setup. Calls the CLI over the bridge for deploy/rollback/quality/AI. |
-| `@sfdt/host` | Node.js | A native-messaging host — the fallback transport the extension uses when `sfdt ui` isn't running. |
+| `@sfdt/host` | Node.js | A native-messaging host. **Deprecated since 0.30.0**; the published extension cannot use it. |
 | `@sfdt/flow-core` | TypeScript | Shared library: Flow normalization, the rules engine, scoring, and the **versioned bridge contract**. |
 
 ## Inside the CLI
@@ -51,23 +51,17 @@ both the web dashboard and a **bridge** the browser/editor extensions call:
 
 ```text
 Chrome / VS Code extension
-        │  (1) HTTP localhost transport  →  http://127.0.0.1:7654/api/bridge/*
+        │  HTTP localhost transport  →  http://127.0.0.1:7654/api/bridge/*
         │      bearer token from ~/.sfdt/bridge-token
         ▼
    sfdt ui server  ──▶  same command logic as the CLI
-        ▲
-        │  (2) native-messaging fallback  →  com.sfdt.host (stdio)
-        │      installed via `sfdt extension install-host`
-Chrome native host (@sfdt/host)
 ```
 
-- **Transport 1 — HTTP localhost (default).** Requires `sfdt ui` to be running. The extension
-  authenticates with the token in `~/.sfdt/bridge-token`.
-- **Transport 2 — native messaging (fallback).** Works without a running server; Chrome
-  launches the `@sfdt/host` process on demand. Install it with
-  `sfdt extension install-host --extension-id <id>`.
+It requires `sfdt ui` to be running. The extension authenticates with the token in
+`~/.sfdt/bridge-token`. The older native-messaging transport (`@sfdt/host`) is deprecated since 0.30.0
+and will be removed in a future release.
 
-Both transports speak the same **versioned wire protocol** defined in
+The bridge speaks a **versioned wire protocol** defined in
 `@sfdt/flow-core/bridge-contract.ts`. The extension warns on minor version mismatches and
 refuses to send on major mismatches. Read the deep dive in [The bridge](/guides/the-bridge).
 

@@ -38,10 +38,14 @@ Steps:
 | `--no-commit` | Retrieve only, leave changes for review |
 | `--no-deploy` | Retrieve + commit, no deploy |
 | `--execute` | Perform a real deploy (default: validate-only) |
-| `--json` | Machine-readable result |
+| `--json` | One JSON envelope on stdout; progress goes to stderr. `deployed` is true only after a real deploy |
 
 Default metadata set: `CustomField`, `ValidationRule`, `Layout`, `CustomLabel`, `RecordType`,
 `QuickAction`, `FlexiPage`, `CustomApplication`, `CompactLayout`.
+
+The run fails when no metadata type of the source org could be listed, when nothing could be retrieved,
+when a changed file has no metadata type, and when the deploy or validation fails. When only a part
+could be retrieved, it goes on with that part and warns.
 
 The deploy step uses the [Smart Deploy](/cli/smart-deploy) engine, so overwrite protection and
 smart test selection apply.

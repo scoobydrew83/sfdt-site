@@ -21,6 +21,28 @@ This starts a **JSON-RPC 2.0 stdio** stream on standard input/output. All operat
 routed to `stderr` to keep the RPC channel clean. The server is stateless per request — every
 tool call shells out to the sfdt CLI.
 
+### Offering fewer tools
+
+Every tool is offered by default. Since 0.30.0 two options change that:
+
+```bash
+sfdt mcp start --toolsets core,metadata --read-only
+```
+
+| Option | Environment variable | Effect |
+|---|---|---|
+| `--toolsets <list>` | `SFDT_MCP_TOOLSETS` | Offers only these groups, comma-separated: `config-utils`, `core`, `metadata`, `org-health`, `testing-quality` (`all` is every group). The option wins over the variable |
+| `--read-only` | `SFDT_MCP_READ_ONLY=true` | Offers no tool that changes an org or writes files into the project |
+
+`sfdt_logs`, `sfdt_org_list` and `sfdt_get_parked_result` are always there. A call to a tool that is not
+offered is refused. An unknown or empty toolset list, or an empty or unclear `SFDT_MCP_READ_ONLY`,
+stops the server from starting.
+
+Read-only mode drops every tool that needs `confirmExecution`, plus `sfdt_manifest_from_git`,
+`sfdt_docs`, `sfdt_data_export` and the backup of `sfdt_monitor`. `sfdt_validate` still runs a
+check-only deployment, `sfdt_test` still runs tests in the org, and sfdt still writes its own logs and
+caches.
+
 ## Configuration
 
 Configure it under the `mcp` key in `.sfdt/config.json`:
@@ -91,6 +113,46 @@ Two details worth knowing:
   confirmation instead of presenting as read-only.
 </Callout>
 
+## What a tool returns
+
+A tool returns JSON text. The deploy, validate, preflight, test, agent-test, retrieve, manifest, release,
+retrofit and PR-comment tools return the whole envelope of the CLI command (`status`, `result`,
+`warnings`); the others return only the `result`. A failed command returns the failure envelope
+with `isError: true`.
+
+Each call is checked against the tool's input schema before anything runs. A value of the wrong type, a
+missing required argument, and text that starts with `-` where the command line would read it as an
+option are refused.
+
+## Who confirms a write
+
+Two things stand between a model and a write:
+
+1. **`confirmExecution: true`**, required by every tool that changes an org, a commit or source files,
+   or that sends something out. The model sets it, so it shows intent, not that a person agreed.
+2. **A person's agreement**, since 0.30.0, for a call that changes data or metadata of an org. The org
+   itself is asked first: a sandbox or scratch org needs only `confirmExecution`. Production, a
+   Developer Edition org, and an org that cannot be asked need a person.
+
+| The client | What happens |
+|---|---|
+| Can ask the person (declares form elicitation) | The server asks through the client, and the person types the org alias. Nothing runs before the answer, and no argument replaces it |
+| Cannot ask | The call is refused unless `confirmOrg` repeats the org alias |
+
+<Callout type="warning">
+  **`confirmOrg` does not prove that a person agreed:** the model can write it itself. It catches a call
+  that reaches another org than was meant. With a client that cannot ask, start the server with
+  `--read-only`, set the client's own permission rules, or sign the machine's `sf` in only to orgs that
+  may be changed.
+</Callout>
+
+`confirmOrg` is an argument of `sfdt_deploy`, `sfdt_quick_deploy`, `sfdt_rollback`, `sfdt_retrofit` (with
+`execute`), `sfdt_agent_test`, `sfdt_apex_run`, `sfdt_apex_trace`, `sfdt_record_edit`,
+`sfdt_record_clone`, `sfdt_data_import`, `sfdt_data_load`, `sfdt_data_delete`,
+`sfdt_permissions_grant`, `sfdt_permissions_assign`, `sfdt_permissions_fix`, `sfdt_automation_set`,
+`sfdt_events_publish` and `sfdt_ledger_undo`. A dry run is not asked about, and neither are the scratch
+org tools. The old `production` argument of some tools is gone.
+
 ## Exposed tools
 
 ### Pre-deployment validation
@@ -98,8 +160,8 @@ Two details worth knowing:
 | Tool | Arguments |
 |---|---|
 | `sfdt_preflight` | `strict` (boolean, optional) |
-| `sfdt_validate` | `targetOrg` (required), `manifest`, `testLevel`, `testClasses` — runs `sf project deploy validate` (check-only, nothing is deployed) and returns `validated` and the validation `jobId` (for `sfdt_quick_deploy`) next to `exitCode`, `stdout` and `stderr`. Preflight is not run; call `sfdt_preflight` first. |
-| `sfdt_manifest_from_git` | `base` (default `main`), `head` (default `HEAD`), `package`, `name` — build `package.xml` + `destructiveChanges.xml` from a git diff. Read-only. |
+| `sfdt_validate` | `targetOrg` (required), `manifest`, `testLevel`, `testClasses`, `destructiveTiming`, `smart`, `deltaBase`, `deltaHead` — a check-only deployment (nothing is deployed) of a manifest, or of the smart delta with `smart: true`. Returns the envelope with `validated` and the validation `jobId` for `sfdt_quick_deploy`. Preflight is not run; call `sfdt_preflight` first. |
+| `sfdt_manifest_from_git` | `base` (default `main`), `head` (default `HEAD`), `package`, `name` — build `package.xml` + `destructiveChanges.xml` from a git diff. Writes them into the project. |
 
 ### Deployment & redeploy (safety-gated)
 
@@ -125,15 +187,15 @@ Two details worth knowing:
 
 | Tool | Arguments |
 |---|---|
-| `sfdt_deploy` | `targetOrg` (req), `manifest`, `testLevel`, `testClasses`, `destructiveTiming`, `smart`, `deltaBase`, `deltaHead`, `dryRun`, `confirmExecution` |
-| `sfdt_quick_deploy` | `validationJobId` (req), `targetOrg` (req), `confirmExecution` (req) |
-| `sfdt_rollback` | `org`, `manifest`, `confirmOrg`, `confirmExecution` (req) — redeploy previous manifest: deploys an archived `package.xml`; it does not restore earlier content and does not undo later deploys. A production org needs `confirmOrg` set to the org alias (an org not listed as a sandbox or scratch org, or whose status cannot be read, counts as production). |
+| `sfdt_deploy` | `targetOrg` (req), `manifest`, `testLevel`, `testClasses`, `destructiveTiming`, `smart`, `deltaBase`, `deltaHead`, `confirmOrg`, `confirmExecution` (req) — always deploys; use `sfdt_validate` for a check-only run |
+| `sfdt_quick_deploy` | `validationJobId` (req), `targetOrg` (req), `confirmOrg`, `confirmExecution` (req) |
+| `sfdt_rollback` | `org`, `manifest`, `confirmOrg`, `confirmExecution` (req) — redeploy previous manifest: deploys an archived `package.xml`; it does not restore earlier content and does not undo later deploys. For `confirmOrg` see [Who confirms a write](#who-confirms-a-write). |
 | `sfdt_retrofit` | `source` (req), `target`, `metadata`, `execute`; real deploys require `confirmExecution` |
-| `sfdt_release` | `version`, `package` (default `all`), `name`, `confirmExecution` (req) — builds the release manifest + notes and writes artifacts to the repo |
+| `sfdt_release` | `version`, `package` (default `all`), `name`, `commit`, `tag`, `confirmExecution` (req) — builds the release manifest, a README and the changelog section and writes them to the repo; `commit` and `tag` are opt-in; never pushes or deploys |
 
 <Callout type="info">
-  For `sfdt_deploy`, a validate-only run (`dryRun: true`) no longer requires `confirmExecution`; a
-  real deploy still does. See [Smart Deploy](/cli/smart-deploy).
+  **Since 0.30.0 `sfdt_deploy` has no `dryRun`.** A call with `dryRun: true` is refused and names
+  `sfdt_validate`, which covers manifest and smart validations. See [Smart Deploy](/cli/smart-deploy).
 </Callout>
 
 <Callout type="warning">
@@ -147,14 +209,16 @@ Two details worth knowing:
 |---|---|
 | `sfdt_drift` | `org` (optional) |
 | `sfdt_compare` | `source` (req), `target` (req) |
-| `sfdt_quality` | `generateStubs` (**deprecated**, removed in a future release; still works and the result carries a `deprecationNotice`), `fixPlan`, `apexGuru` (org-side ApexGuru check only; license-gated, degrades to skipped), `org` (target for `apexGuru`) |
+| `sfdt_org_list` | The orgs the Salesforce CLI on this machine is signed in to: alias, username, kind, default flags and expiry; no tokens. Read-only. |
+| `sfdt_quality` | `fixPlan`, `apexGuru` (org-side ApexGuru check only; license-gated, degrades to skipped), `org` (target for `apexGuru`) |
 | `sfdt_logs` | `type` — `preflight` \| `drift` \| `deploy` \| `rollback` \| `quality` |
 | `sfdt_coverage` | `org` (optional) — org-wide + per-class Apex coverage. Read-only. |
 | `sfdt_scan` | `org` (optional) — full metadata inventory of the org. Read-only. |
 | `sfdt_dependencies` | `name` (req) — component name; `org` (optional). What it references and what references it. Read-only. |
 | `sfdt_flow_scan` | `org` (optional) — Flow quality analysis via `@sfdt/flow-core` (fetches each active FlowDefinition version). Read-only. |
-| `sfdt_docs` | `ai` (boolean) — generate MkDocs project docs (objects/fields, Apex, Flows) with an optional AI overview and a Mermaid ER diagram. Read-only. |
-| `sfdt_test` | `classNames` (array, optional) — run Apex tests via the enhanced runner; limit to specific classes or use the configured set. Consumes org test resources; not metadata-mutating. |
+| `sfdt_docs` | `ai` (boolean) — generate MkDocs project docs (objects/fields, Apex, Flows) with an optional AI overview and a Mermaid ER diagram. Writes them into the project. |
+| `sfdt_test` | `classNames` (array, optional), `org` — run Apex tests via the enhanced runner; limit to specific classes or use the configured set. Consumes org test resources; not metadata-mutating. |
+| `sfdt_agent_test` | `spec` (req), `org`, `wait` (minutes, default 30), `threshold` (default 100), `confirmOrg`, `confirmExecution` (req) — run an [Agentforce agent test](/cli/commands/testing-quality#sfdt-agent-test). The agent's actions run in the org and can change it. |
 | `sfdt_history` | `type` (optional filter — `audit` \| `monitor` \| `quality` \| `test-run` \| `deploy` \| `agent-test` …), `limit` (default 30) — recent runs from the local run index. Read-only. |
 | `sfdt_soql_search` | `term`, `category` (`all` \| `custom` \| `standard`), `limit`, `org` — find sObjects by name substring. Read-only. |
 | `sfdt_soql_describe` | `sobject` (req), `filter`, `tooling`, `org` — fields, picklists, references, child relationships. Read-only. |
@@ -165,18 +229,22 @@ Two details worth knowing:
 
 ### Scratch orgs & data (safety-gated)
 
-The mutating tools here take the same `confirmExecution: true` gate as deployment. `sfdt_data_export`
-and `sfdt_scratch_pool` with `action: "status"` are read-only and need no gate.
+The mutating tools here take the same `confirmExecution: true` gate as deployment. `sfdt_data_export`,
+`sfdt_scratch_pool_status` and `sfdt_apex_trace_list` need no gate.
 
 | Tool | Arguments |
 |---|---|
 | `sfdt_scratch_create` | `alias`, `days` (1–30), `confirmExecution` (req) |
 | `sfdt_scratch_delete` | `target` (req — alias or username), `confirmExecution` (req) |
-| `sfdt_scratch_pool` | `action` (req — `status` read-only \| `fill` mutating), `size`, `confirmExecution` (req for `fill`) |
-| `sfdt_data_export` | `set` (req), `org` — export a configured data set to local files. Read-only against the org. |
+| `sfdt_scratch_pool_status` | Show the scratch org pool. Read-only. |
+| `sfdt_scratch_pool` | `action` (`fill`), `size`, `confirmExecution` (req) |
+| `sfdt_data_export` | `set` (req), `org` — export a configured data set to local files in the project. Read-only against the org. |
 | `sfdt_data_import` | `set` (req), `org`, `confirmExecution` (req) — write records to the org |
 | `sfdt_data_delete` | `set` (req), `org`, `confirmExecution` (req) — bulk-delete records in the org |
-| `sfdt_apex_trace` | `action` (req — `list` read-only \| `start`/`stop` mutating), `org`, `user`, `duration` (minutes), `debugLevel`, `all`, `confirmExecution` (req for `start`/`stop`) — manage USER_DEBUG trace flags |
+| `sfdt_retrieve` | `metadata` or `manifest`, `org`, `confirmExecution` (req) — retrieve exactly this metadata from an org; overwrites the local files |
+| `sfdt_permissions_assign` | `parent` (req), `user` (req — username), `org`, `dryRun`, `confirmOrg`, `confirmExecution` (req) — assign a permission set to one user |
+| `sfdt_apex_trace_list` | `org` — list USER_DEBUG trace flags. Read-only. |
+| `sfdt_apex_trace` | `action` (req — `start` \| `stop`), `org`, `user`, `duration` (minutes), `debugLevel`, `all`, `confirmOrg`, `confirmExecution` (req) — start or stop USER_DEBUG trace flags |
 | `sfdt_apex_run` | `org`, `file` (project-relative path) or `apexCode` (inline), `confirmExecution` (req) — execute Anonymous Apex in the org |
 
 ### Org health & notifications
@@ -184,7 +252,7 @@ and `sfdt_scratch_pool` with `action: "status"` are read-only and need no gate.
 | Tool | Arguments |
 |---|---|
 | `sfdt_audit` | `check` — any [audit check id](/cli/commands/org-health#sfdt-audit) or `all`. Includes `inactive-flows`, `unused-permsets`, `connected-apps`, `field-descriptions`, `apex-unreferenced`, `lint-access`, `inactive-validations`, `inactive-workflows`, `lint-access-fields`, `oauth-flows`. `check: "retirements"` runs the retirement radar (dated Salesforce retirements with exposure and days left for the org and the repository CI config). `index` (boolean) — also run the monitor checks and return the [AI-Readiness Index evidence](/cli/commands/org-health#ai-readiness-index-evidence) instead (overrides `check`) |
-| `sfdt_monitor` | `check` — `limits`, `errors`, `health`, `backup`, `org-info`, `deploy-history`, `deprecated-api`, `flow-errors`, or `all` |
+| `sfdt_monitor` | `check` — any [monitor check id](/cli/commands/org-health#sfdt-monitor) or `all`; `backup` (boolean) — with `all`, also write a metadata backup into the project |
 | `sfdt_notify` | `type` (`audit` \| `monitor`), `confirmExecution` (req) — send the latest snapshot to configured channels. Returns the [`sfdt notify snapshot --json`](/cli/notifications) result: channels `attempted`, `sent`, and `failed` (each with a classified reason that never echoes channel secrets). |
 | `sfdt_pr_comment` | `type` (`audit` \| `monitor` \| `deploy` \| `test` \| `coverage` \| `quality`), `pr` (a PR **number** in the current repository — a URL is refused, since a URL names a repository too), `confirmExecution` (req) — post the latest result as one PR comment per type, updated on each run. The body is redacted before it leaves the machine. |
 
@@ -253,6 +321,23 @@ Or put this entry in the project's `.mcp.json`:
   }
 }
 ```
+
+The sfdt repository also holds a plugin for Claude Code and Codex (`agent-plugin/`) that bundles the
+skills, this server and a hook that asks before a call it takes for `sfdt deploy`, `sfdt rollback` or
+`sfdt release`. It is not published in a plugin directory. In Claude Code, add it from a clone:
+
+```text
+/plugin marketplace add ./path/to/sfdt
+/plugin install sfdt@sfdt
+```
+
+The hook is a guard against accidents, not a security boundary: a command can reach a deploy without a
+prompt. The Codex side follows Codex's documentation and has not been tested in Codex.
+
+### VS Code
+
+The [SFDT extension](/vscode-extension) registers this server for chat, so there is nothing to
+configure.
 
 ### Cursor
 

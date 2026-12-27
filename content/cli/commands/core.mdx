@@ -25,16 +25,34 @@ sfdt notify deploy-success
 
 ## `sfdt init`
 
-Initializes the `.sfdt/` configuration directory interactively. Run it once from your
-Salesforce DX project root.
+Initializes the `.sfdt/` configuration directory. Run it once from your Salesforce DX project
+root.
 
 ```bash
-sfdt init
+sfdt init                      # asks
+sfdt init --org uat            # asks only the rest; without a terminal, takes defaults for it
+sfdt init --yes                # asks nothing: the target-org of sf, and defaults
 ```
 
-It prompts for a project name, default org alias, coverage threshold, and AI provider, then
-scans your `packageDirectories` for Apex test classes to populate `test-config.json`. See
+It prompts for a project name, default org, coverage threshold, AI provider and release notes
+directory, then scans your `packageDirectories` for Apex test classes to populate
+`test-config.json`. A question that a flag answers is not asked. See
 [Configuration](/cli/configuration) for what it writes.
+
+| Option | Description |
+|---|---|
+| `--org <alias>` | Default org alias |
+| `--project-name <name>` | Project name (default: the name in `sfdx-project.json`) |
+| `--coverage-threshold <percent>` | Coverage threshold, `0`–`100` (default `75`) |
+| `--ai-provider <provider>` | Enable AI features with `claude`, `gemini` or `openai` |
+| `--no-ai` | Disable AI features |
+| `--release-notes-dir <dir>` | Release notes directory (default `release-notes`) |
+| `--yes` | Ask nothing. Without `--org` it takes the target-org of `sf`, and stops when there is none |
+| `--force` | Overwrite an existing `.sfdt/` configuration without asking |
+
+**Without a terminal** (CI, an agent, `SFDT_NON_INTERACTIVE=true`) `sfdt init` needs `--org` or
+`--yes`; otherwise it stops and names them. An existing `.sfdt/` is left as it is unless you pass
+`--force`.
 
 ---
 
@@ -46,33 +64,45 @@ streams to your terminal with full TTY passthrough (spinner, colors, interactive
 ```bash
 sfdt deploy
 sfdt deploy --skip-preflight
+sfdt deploy --org staging                      # deploy to staging, whatever defaultOrg is
 sfdt deploy --source-dir force-app/feature-a   # deploy a folder directly (no manifest)
 sfdt deploy --tag --create-pr --notify         # tag, open a PR, and notify after a successful deploy
 ```
 
 | Option | Description |
 |---|---|
-| `--managed` | **Deprecated** (removed in a future release; use `sfdt deploy` or `sfdt deploy --smart`). Uses the older `deploy-manager.sh` deploy path instead of `deployment-assistant.sh` |
 | `--skip-preflight` | Skip the preflight validation step |
 | `--dry-run` | Show what would run without making changes (smart mode: validate only) |
 | `--source-dir <path>` | Deploy a source directory directly instead of a manifest |
-| `--org <alias>` | Target org (defaults to `config.defaultOrg`) |
+| `--org <alias>` | The org to deploy to — see [Which org](#which-org) |
 | `--tag` | Tag the release in git (`v<version>`) after a successful deploy. Interactive runs pre-select "tag after deployment"; CI runs tag and push automatically. |
 | `--create-pr` | Open a pull request from the current branch to the default branch (`defaultBranch`, default `main`) via the `gh` CLI after a successful deploy |
 | `--notify` | Send the deploy success/failure notification through `sfdt notify` (the non-interactive path now sends the success event too) |
+| `--json` | Run without prompts and print one JSON envelope on stdout (`org`, `operation`, `validated`, `deployed`, `jobId`, `output`). A failed run is an error envelope with the same fields in `data`. Not with `--dry-run`; for `--smart --json` see [Smart Deploy](/cli/smart-deploy) |
 
 <Callout type="info">
   `--tag` and `--create-pr` apply to the **standard manifest deploy only** — combining them with
-  `--smart`, `--managed`, or `--source-dir` prints a warning instead of silently doing nothing.
+  `--smart` or `--source-dir` prints a warning instead of silently doing nothing.
   `--notify` now also works with `--smart` (see [Smart Deploy](/cli/smart-deploy#notifications));
-  with `--managed` or `--source-dir` it still prints a warning.
+  with `--source-dir` it still prints a warning.
 </Callout>
 
 <Callout type="warning">
-  **`--managed` is deprecated.** It prints a notice and still runs. It will be removed in a future
-  release. Use `sfdt deploy` for the standard manifest deploy, or `sfdt deploy --smart` for a delta
-  deploy.
+  **`--managed` was removed in 0.30.0.** Use `sfdt deploy` for the standard manifest deploy, or
+  `sfdt deploy --smart` for a delta deploy.
 </Callout>
+
+### Which org
+
+`--org <alias>` names the org for the standard manifest deploy, `--source-dir` and `--smart`, and
+wins over everything else. Without it, the standard deploy and `--source-dir` use an exported
+`SFDT_TARGET_ORG` when it is set; `--smart` does not read that variable. Otherwise `defaultOrg` is
+used, except that the standard deploy in an interactive terminal asks. An org that is not signed in
+stops the deploy; sfdt never switches to another org.
+
+**Production or sandbox.** Since 0.30.0 sfdt asks the org itself (`Organization.IsSandbox`). Only an
+org that answers `true` (a sandbox or a scratch org) is handled as a sandbox. Every other org is
+handled as production, including a Developer Edition org and an org whose answer cannot be read.
 
 ### Dry runs and validation
 
@@ -84,7 +114,7 @@ set it) means `sfdt deploy` deploys nothing:
 - `--smart` validates, as with `--dry-run`. A smart delta that needs no tests (`NoTestRun`) is
   checked with `sf project deploy start --dry-run --test-level NoTestRun`, because
   `sf project deploy validate` does not accept `NoTestRun`.
-- `--managed` and the interactive menu refuse to run.
+- The interactive menu refuses to run.
 
 `true`, `1` and `yes` are a dry run; unset, `false`, `0` and `no` are not, in any letter case. Any
 other value (a typo such as `ture`) stops `sfdt deploy` with a message before preflight, a script
@@ -121,18 +151,26 @@ sfdt preflight --strict
 |---|---|
 | `--strict` | Fail on any warning, not just errors |
 | `--dry-run` | Preview without writing results |
+| `--deploy-result <file>` | Saved deploy or validate JSON (`sf project deploy validate --json`) to read Salesforce's advisories from; default: the ones `sfdt deploy --smart` saved for the default org |
+| `--json` | Print every check with its status as one JSON envelope on stdout (not with `--dry-run`). A NO-GO is an error envelope with the same fields in `data` |
 
 **What it checks** (controlled by `deployment.preflight.*` in config):
 
 - Branch-naming conventions
 - Apex tests and org-wide coverage: with `enforceTests` on, preflight runs
-  `sf apex run test --test-level RunLocalTests --code-coverage` against `defaultOrg` and compares
+  `sf apex run test --test-level RunLocalTests --code-coverage` against the org of the run and compares
   the org-wide coverage with `deployment.coverageThreshold` (default 75). The coverage figure is
   read from the real result; a run that reports no coverage figure is a warning, not 0%, and
   output that is not JSON is recorded as a failed test run with `sf`'s stderr shown.
 - `CHANGELOG.md` has unreleased content
+- Deploy advisories, when `deployment.advisories.failOn` lists codes to stop on (for example
+  `ApexApiVersionRetirement`) — see [Smart Deploy](/cli/smart-deploy#deploy-advisories)
 
 Set the `enforce*` flags in config to turn warnings into hard failures.
+
+**Which org the tests run in.** Standalone `sfdt preflight` uses `SFDT_TARGET_ORG` when it is
+exported, otherwise `defaultOrg`. The preflight that `sfdt deploy` runs tests the org being deployed
+to. When the deploy asks for the org in its own menu, preflight has already run by then.
 
 ---
 
@@ -160,9 +198,10 @@ sfdt rollback --org prod --confirm-org prod    # non-interactive production
 
 <Callout type="warning">
   **Unattended rollbacks against production need `--confirm-org`.** A non-interactive run against
-  production refuses (exit `1`) unless `--confirm-org` repeats the target org alias. Sandbox status
-  is read from `sf org list --json`: sandboxes and scratch orgs need no confirmation, and an org
-  that is not listed as one, or whose type cannot be read, counts as production. An interactive run
+  production refuses (exit `1`) unless `--confirm-org` repeats the target org alias. The org
+  itself is asked (`Organization.IsSandbox`): sandboxes and scratch orgs need no confirmation, and
+  every other org, including a Developer Edition org or one that cannot be asked, counts as
+  production. An interactive run
   still asks `Redeploy this manifest? (y/N)`.
 </Callout>
 
@@ -174,7 +213,7 @@ one with `--manifest` to choose. `*-destructiveChanges.xml` files are never offe
 destructive-changes file named with `--manifest` is refused.
 
 **Tests.** The redeploy always passes an explicit `--test-level`: `NoTestRun` for a sandbox or
-scratch org, `RunLocalTests` for anything else (production, or an org whose type cannot be read).
+scratch org, `RunLocalTests` for anything else (production, or an org that cannot be asked).
 
 **Backup.** By default it first retrieves the org's current copy of the manifest's components
 (`deployment.backupBeforeRollback`, default `true`).
@@ -216,12 +255,23 @@ confirm prompt.
 
 ```bash
 sfdt release 1.5.0
-sfdt release          # version resolved from config or prompted
+sfdt release                          # suggests the next version and asks
+sfdt release 1.5.0 --yes              # no questions: commit and tag, no push, no deploy
+sfdt release 1.5.0 --no-commit --json # only write the files; result as a JSON envelope
 ```
 
 | Argument | Description |
 |---|---|
-| `[version]` | Semver version string (e.g. `1.5.0`). Optional. |
+| `[version]` | Semver version string (e.g. `1.5.0`). Optional: without it sfdt suggests the next patch version. |
+
+| Option | Description |
+|---|---|
+| `--package <name\|all>` | Package directory to release (default `all`) |
+| `--name <label>` | Release label; wins over the argument (`today` resolves to the date) |
+| `--yes` | Commit and tag without asking. Never pushes and never deploys |
+| `--no-commit` | Write the files only: no commit, and so no tag |
+| `--no-tag` | Do not create the git tag |
+| `--json` | Emit the result as a JSON envelope. Asks nothing, so it needs `--yes` or `--no-commit` |
 
 **What happens:**
 
@@ -233,6 +283,11 @@ sfdt release          # version resolved from config or prompted
 6. Prompts to deploy.
 7. Prompts to push the tag.
 
+<Callout type="warning">
+  **A changed file with no metadata type stops the release.** Nothing is written. If the file is not
+  metadata, add it to `.forceignore`. Without a terminal, the command needs `--yes` or `--no-commit`.
+</Callout>
+
 See the [Production Release workflow](/cli/workflows/production-release) for the full sequence.
 
 ---
@@ -240,9 +295,10 @@ See the [Production Release workflow](/cli/workflows/production-release) for the
 ## `sfdt ci`
 
 Generates ready-to-use CI/CD pipeline templates for GitHub, GitLab, Azure DevOps, or Bitbucket —
-four workflow types: scheduled org **monitoring**, PR **smart-deploy validation**, approval-gated
-**release** deploys, and **scratch-org CI**. Two subcommands: `init` generates a pipeline, and
-`doctor` checks the sign-in a pipeline depends on.
+six workflow types: scheduled org **monitoring**, PR **smart-deploy validation**, approval-gated
+**release** deploys, **scratch-org CI**, an **agent-test gate**, and a daily **evidence archive**.
+Three subcommands: `init` generates a pipeline, `doctor` checks the sign-in a pipeline depends on,
+and `describe` prints the project's pipeline rules.
 
 ```bash
 sfdt ci init --provider github --type monitor --cron "0 6 * * *"
@@ -250,10 +306,11 @@ sfdt ci init --provider gitlab --type deploy --org uat --pr-comment
 sfdt ci init --provider github --type release --branch main --environment production
 sfdt ci init --provider bitbucket --type deploy --print
 sfdt ci doctor --auth jwt --cert certs/server.crt
+sfdt ci describe --json                          # pipeline rules for an agent or a CI step
 ```
 
 Key options: `--provider github|gitlab|azure|bitbucket` (required), `--type
-monitor|deploy|release|scratch`, `--auth jwt|sfdx-url` (default `jwt`), `--runner
+monitor|deploy|release|scratch|agent-test|archive`, `--auth jwt|sfdx-url` (default `jwt`), `--runner
 npx|docker|action`, plus per-type flags (`--cron`, `--org`, `--branch`, `--environment`,
 `--delta-base`, `--definition-file`, `--snapshot`, `--pr-comment`, `--code-analyzer-action`,
 `--node`) and output control (`--out`, `--print`, `--force`, `--json`).
@@ -266,7 +323,8 @@ The full flag reference, workflow-type breakdown, approval gating per provider, 
 secrets live on the [CI/CD Integration](/cli/ci-cd#generating-a-pipeline--sfdt-ci-init) page; org
 authentication for the generated pipelines is covered in
 [CI Authentication](/cli/ci-authentication). `sfdt ci doctor` (checks, flags and exit code) is
-covered on the same [CI/CD Integration](/cli/ci-cd#checking-the-ci-sign-in--sfdt-ci-doctor) page.
+covered on the same [CI/CD Integration](/cli/ci-cd#checking-the-ci-sign-in--sfdt-ci-doctor) page,
+as is `sfdt ci describe`.
 
 <Callout type="info">
   `sfdt monitor schedule --provider <name>` is a thin alias for `sfdt ci init --type monitor`.

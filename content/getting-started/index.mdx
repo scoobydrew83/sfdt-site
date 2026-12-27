@@ -19,7 +19,7 @@ The project is a single open-source monorepo with four workspaces:
 | **`@sfdt/cli`** | The npm command-line tool — deploy, test, quality, release, org health, AI, and a local web dashboard. | Published to npm |
 | **`@sfdt/extension`** | A Chrome extension for Salesforce Flow Builder & Setup productivity. | Published to the Chrome Web Store |
 | **`sfdt-devtools`** | VS Code extension — a CLI-backed command center (Org Health sidebar, command palette, CodeLens). | Published to the VS Code Marketplace |
-| **`@sfdt/host`** | A tiny native-messaging host — a fallback transport the extension uses when the CLI's HTTP bridge isn't running. | Bundled with the CLI |
+| **`@sfdt/host`** | A native-messaging host for the extension. Deprecated since 0.30.0; use `sfdt ui`. | Bundled with the CLI |
 | **`@sfdt/flow-core`** | A shared TypeScript library — Flow normalization, the rules engine, scoring, and the versioned bridge contract. | Published to npm |
 | **`@sfdt/plugin`** | Salesforce CLI plugin — exposing every command as `sf sfdt <command>`. | Published to npm |
 

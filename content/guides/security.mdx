@@ -73,6 +73,9 @@ it cannot recognize an arbitrary high-entropy string that carries no marker.
   [AI across SFDT](/guides/ai-across-sfdt).
 </Callout>
 
+Since 0.30.0 sfdt starts Claude without the project's own settings, hooks, `.mcp.json` and `CLAUDE.md`, so
+opening an AI feature in a cloned repository does not run that repository's hooks.
+
 Defense-in-depth details from recent releases include rejecting `..` in git refs (so a validated
 ref is safe to reuse as a path), sanitizing externally-derived values before logging
 (log-injection hardening), and redacting MCP tool-call arguments to keys + byte size.
@@ -80,7 +83,8 @@ ref is safe to reuse as a path), sanitizing externally-derived values before log
 ## The MCP server
 
 The CLI's [MCP server](/cli/mcp) gates destructive tools (`deploy`, `quick_deploy`, `rollback`)
-behind an explicit `confirmExecution: true`, routes logs to stderr to keep the RPC channel
+behind an explicit `confirmExecution: true`, asks for a person's agreement before a write to any org that
+is not a sandbox or scratch org (see [Who confirms a write](/cli/mcp#who-confirms-a-write)), routes logs to stderr to keep the RPC channel
 clean, and redacts argument values in its audit log.
 
 ## Extension privacy in brief

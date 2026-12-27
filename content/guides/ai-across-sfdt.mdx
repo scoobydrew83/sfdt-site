@@ -50,7 +50,7 @@ Disable everything with `features.ai: false`. Full details: [CLI → AI provider
 
 | Surface | AI-powered features |
 |---|---|
-| **CLI** | `explain`, `review`, `pr-description`, `release`, `changelog generate`, `quality --fix-plan`, `manifest --ai-cleanup`, `test --analyze`, `ai prompt` |
+| **CLI** | `explain`, `review`, `pr-description`, `release`, `changelog generate`, `quality --fix-plan`, `manifest --ai-cleanup`, `test` (on failure), `ai prompt` |
 | **Dashboard** (`sfdt ui`) | The **Review** and **Explain** pages, plus a contextual **Ask AI** chat drawer on Review/Explain/Drift/Preflight |
 | **Chrome extension** | The `ai-assistant` feature — token estimates, prompt templates, and answers about the current Flow (routed through the bridge to your provider) |
 
@@ -66,6 +66,9 @@ tool calls, SFDT sandboxes AI invocations to **read-only tools** by default.
   allowed tool set to **`Read,Grep,Glob`** across the Claude/Gemini/Codex providers — denying
   `Bash`/`Write`/`Edit`. Callers may pass an explicit `allowedTools` to override.
 </Callout>
+
+With the Claude provider, sfdt also leaves out the project's own Claude settings, hooks, `.mcp.json` and
+`CLAUDE.md` (since 0.30.0). See [AI providers](/cli/ai-providers#providers).
 
 Flows that work from commit history — AI changelog, release notes, and the deploy assistant's PR
 description — never grant the model `git` or `gh`. SFDT gathers the history itself and passes it

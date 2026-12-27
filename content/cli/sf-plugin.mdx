@@ -32,9 +32,9 @@ sf plugins install @sfdt/plugin
 </Callout>
 
 <Callout type="info">
-  `@sfdt/plugin` is not affected by the deprecation of the sfdt plugin system (`sfdt plugin create`,
-  `plugins` and `pluginOptions`) in 0.29.0 — building an sf plugin like this one is the
-  recommended replacement. See [Plugins](/cli/plugins).
+  `@sfdt/plugin` is not affected by the removal of the sfdt plugin system (`sfdt plugin create`,
+  `plugins` and `pluginOptions`) in 0.30.0 — building an sf plugin like this one is the
+  replacement. See [Plugins](/cli/plugins).
 </Callout>
 
 Verify it's loaded:
@@ -42,6 +42,7 @@ Verify it's loaded:
 ```bash
 sf plugins        # lists @sfdt/plugin
 sf sfdt --help    # lists every sfdt command as an sf topic
+sf doctor --plugin @sfdt/plugin   # runs sfdt's environment checks
 ```
 
 ## Usage

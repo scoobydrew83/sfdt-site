@@ -14,7 +14,7 @@ A cross-product symptom → fix table. For product-specific detail, see
 ## First, run the doctor
 
 ```bash
-sfdt doctor --extension     # checks the bridge, native host, kill-switch file, telemetry
+sfdt doctor --extension     # checks the bridge, kill-switch file, telemetry
 sfdt doctor --extension --json
 ```
 
@@ -23,7 +23,7 @@ sfdt doctor --extension --json
 | Symptom | Likely cause / fix |
 |---|---|
 | `sfdt: command not found` | Global npm bin not on `PATH`, or you need `npm link` for a source checkout. |
-| Errors about `node:sqlite` | Node older than 22.15.0. Upgrade Node — see [Requirements](/getting-started/requirements). |
+| Errors about `node:sqlite` | Node older than 22.19.0. Upgrade Node — see [Requirements](/getting-started/requirements). |
 | `jq: command not found` / script errors | Install `jq` (1.6+) and ensure bash 4+ (`brew install bash jq` on macOS). |
 | `sf` not found / auth errors | Install and authenticate the Salesforce CLI (`sf org login web`). |
 | Deploy fails with a wall of errors | `sfdt explain --latest` (AI + heuristics), or open the dashboard's **Explain** page. |
@@ -36,7 +36,8 @@ sfdt doctor --extension --json
 | Extension says "Bridge not running" | Start `sfdt ui` in a SFDT-initialized project, then pair the token. |
 | "Bridge returned major version mismatch" | The extension and CLI bridge contracts differ at the major version — update both to compatible versions. |
 | A feature is silently disabled | Check the [kill switch](/chrome-extension/kill-switch): `sfdt feature-flags list`. |
-| Native host not detected | `sfdt extension install-host --extension-id <id>`, then `sfdt extension status`. |
+| Extension does not connect without `sfdt ui` | The native host is deprecated and the published extension cannot use it. Run `sfdt ui`. |
+| `ORG_MISMATCH` / `ORG_UNVERIFIED` on a deploy, rollback or flow activation | The org open in the browser is not the one the CLI would change, or it could not be checked. Open the right org, or change `defaultOrg` in the project. |
 | Token rejected | Re-copy `~/.sfdt/bridge-token` into options and **Test connection**. |
 
 ## VS Code

@@ -33,13 +33,17 @@ schema.
 
 ## `sfdt completion`
 
-Prints a shell completion script for `bash`, `zsh`, or `fish`.
+Prints a shell completion script for `bash`, `zsh`, or `fish`. Since 0.30.0 it completes every
+command, subcommand and flag.
 
 ```bash
-sfdt completion bash >> ~/.bashrc
-sfdt completion zsh >> ~/.zshrc
+source <(sfdt completion bash)                              # in ~/.bashrc
+source <(sfdt completion zsh)                               # in ~/.zshrc, after compinit
 sfdt completion fish > ~/.config/fish/completions/sfdt.fish
 ```
+
+The script is a snapshot of the installed version. If you saved it to a file, regenerate it after
+upgrading sfdt; the `source <(...)` form does this in every new shell.
 
 ---
 
@@ -55,16 +59,18 @@ sfdt version
 
 ## `sfdt update`
 
-Updates sfdt to the latest version from npm.
+Checks npm for a newer version and updates to it, following the way sfdt was installed.
 
 ```bash
-sfdt update
-sfdt update --force
+sfdt update           # asks before installing
+sfdt update --force   # no prompt
 ```
 
-| Option | Description |
+| Install | What `sfdt update` does |
 |---|---|
-| `--force` | Force the update |
+| `npm install --global @sfdt/cli` | Runs `npm install --global @sfdt/cli@latest` |
+| Salesforce CLI plugin | Installs nothing; prints `sf plugins update` |
+| Container image | Installs nothing; prints the new image tag to pull |
 
 If a self-update fails, sfdt prints an actionable error with a manual retry command.
 

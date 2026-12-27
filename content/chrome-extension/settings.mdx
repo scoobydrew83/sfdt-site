@@ -37,7 +37,7 @@ Configure how the extension reaches the [sfdt CLI](/chrome-extension/bridge):
 | Setting | Values | Default |
 | --- | --- | --- |
 | `token` | Bearer token from `~/.sfdt/bridge-token` | empty |
-| `preferredTransport` | `auto` \| `localhost` \| `native` | `auto` |
+| `preferredTransport` | `auto` \| `localhost` (a stored `native` is read as `auto`) | `auto` |
 | `localhostPort` | Port `sfdt ui` listens on | `7654` |
 
 Use **Test connection** after pasting a token to confirm the bridge is reachable.

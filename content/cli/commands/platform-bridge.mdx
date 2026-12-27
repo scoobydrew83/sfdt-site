@@ -1,6 +1,6 @@
 ---
 title: Platform & Bridge Commands
-description: ui, extension, feature-flags, doctor, mcp, plugin, and skills — the dashboard, the Chrome bridge, the MCP server, and extensibility.
+description: ui, extension, feature-flags, doctor, mcp, and skills — the dashboard, the Chrome bridge, the MCP server, and agent skills.
 ---
 
 import { Callout } from 'nextra/components'
@@ -8,7 +8,7 @@ import { Callout } from 'nextra/components'
 # Platform & Bridge
 
 These commands run the web dashboard, manage the Chrome extension bridge, start the MCP server,
-and extend sfdt.
+and export agent skills. To add your own commands, see [Plugins](/cli/plugins).
 
 ---
 
@@ -37,23 +37,28 @@ sfdt ui --no-open         # start without opening the browser
 
 ## `sfdt extension`
 
-Manages the Chrome native messaging host that backs the extension's fallback transport. See
-[The Bridge](/guides/the-bridge) and the [Chrome Extension](/chrome-extension/bridge) docs.
+Shows the telemetry snapshot of the Chrome extension, and finds and removes the deprecated native
+messaging host. See [The Bridge](/guides/the-bridge) and the
+[Chrome Extension](/chrome-extension/bridge) docs.
 
 ```bash
-sfdt extension install-host --extension-id abcdefghijklmnopabcdefghijklmnop --browser chrome
-sfdt extension install-host --extension-id <id> --browser all
-sfdt extension status
-sfdt extension uninstall-host --browser all
 sfdt extension stats --limit 20
+sfdt extension status           # which browsers still have the native host
+sfdt extension uninstall-host
 ```
 
 | Subcommand | Options |
 |---|---|
-| `install-host` | `--extension-id <id>` (required, 32 lowercase a–p chars), `--browser <chrome\|edge\|brave\|chromium\|vivaldi\|all>`, `--json` |
-| `uninstall-host` | `--browser <name>`, `--json` |
-| `status` | `--json` |
 | `stats` | `--limit <n>` (default `10`), `--json` |
+| `status` | `--json` |
+| `uninstall-host` | `--browser <chrome\|edge\|brave\|chromium\|vivaldi\|all>` (default `all`), `--json` |
+| `install-host` (**deprecated**) | `--extension-id <id>` (required, 32 lowercase a–p chars), `--browser <name>` (default `chrome`), `--project-root <path>`, `--json` |
+
+<Callout type="warning">
+  **The native messaging host is deprecated (since 0.30.0)** and will be removed in a future release,
+  together with `install-host`. `sfdt ui` is the supported connection. The published extension cannot
+  use an installed host, because it does not request Chrome's `nativeMessaging` permission.
+</Callout>
 
 ---
 
@@ -91,12 +96,12 @@ End-to-end local diagnostic. Two check groups run by default:
   warns with the fix when one is missing. It also warns when the running Node.js is below or
   outside the Salesforce CLI's own range (22.20 on the 22 line, 24.5 on the 24 line; a version
   between the supported lines, such as 23.x, is reported as outside the range), which sfdt's own
-  22.15 floor does not catch. When `sf` itself misbehaves, doctor points you to `sf doctor` rather
+  22.19 floor does not catch. When `sf` itself misbehaves, doctor points you to `sf doctor` rather
   than duplicating its checks. The `sf` listings deliver their result within the org check's
   five-second budget and report a timeout as a warning, so doctor no longer hangs on a slow CLI.
   All of these are warnings; none fails the command.
-- **Extension stack** — bridge reachable, native host registered, kill-switch readable,
-  telemetry snapshot present.
+- **Extension stack** — bridge reachable, kill-switch readable, telemetry snapshot present. It
+  also warns when the deprecated native messaging host is still installed.
 
 With no flag, both groups run. Exits non-zero if any check fails (org connectivity never
 fails) — wire it into CI.
@@ -117,6 +122,8 @@ sfdt doctor --json          # CI-friendly structured output
 | `--json` | CI-friendly structured output |
 | `--port <n>` | Bridge port if not the default |
 
+With the [Salesforce CLI plugin](/cli/sf-plugin) installed, `sf doctor` runs sfdt's checks too.
+
 A `.sfdt/config.json` that still sets the removed `mcp.enabled` or `mcp.salesforce` keys keeps
 loading; the config loader (so doctor too, like every command) prints a warning naming them. See
 [Configuration](/cli/configuration#mcp).
@@ -130,55 +137,33 @@ full [MCP Server](/cli/mcp) page.
 
 ```bash
 sfdt mcp start      # JSON-RPC 2.0 over stdio
+sfdt mcp start --toolsets core,metadata --read-only   # offer fewer tools
 sfdt mcp cleanup    # purge expired parked results from the cache
 ```
 
 | Subcommand | Description |
 |---|---|
-| `start` | Start the MCP server (stdio transport) |
+| `start` | Start the MCP server (stdio transport). `--toolsets <list>` offers only these groups of tools; `--read-only` offers no tool that changes an org or writes files into the project |
 | `cleanup` | Purge expired parked results from `.sfdt/cache/parked/` |
-
----
-
-## `sfdt plugin`
-
-Scaffolds a new sfdt CLI plugin project. See [Plugins](/cli/plugins).
-
-```bash
-sfdt plugin create my-plugin --description "My custom command" --author "you@example.com"
-```
-
-| Option | Description |
-|---|---|
-| `-d, --description <desc>` | Plugin description |
-| `-a, --author <author>` | Plugin author |
-
-<Callout type="warning">
-  **Deprecated (since 0.29.0).** The sfdt plugin system is deprecated and will be removed in a
-  future release. Nothing is removed yet: `sfdt plugin create` still scaffolds and plugins still
-  load; it prints one notice per run on stderr. Build an sf plugin instead: scaffold it with
-  `sf dev generate plugin` and install it for local use with `sf plugins link`. sf plugins are
-  installed per user, not per project, so CI must install or link the plugin and add it first with
-  `sf plugins trust allowlist add --name <npm-package-name>`. See [Plugins](/cli/plugins).
-</Callout>
 
 ---
 
 ## `sfdt skills`
 
-Exports SFDT's bundled agent skills to IDE/agent-specific configurations, or to an
-[`npx skills`](https://github.com/vercel-labs/skills)-compatible pack.
+Copies SFDT's bundled agent skills into a project, one folder per skill, or into an
+[`npx skills`](https://github.com/vercel-labs/skills)-compatible pack. See
+[Agent Skills](/cli/skills).
 
 ```bash
-sfdt skills export                              # IDE rules (claude, default)
-sfdt skills export --target cursor
+sfdt skills export --target claude              # .claude/skills/<name>/
+sfdt skills export --target agents              # .agents/skills/<name>/, AGENTS.md and llms.txt
 sfdt skills export --target pack --out ./sfdt-skills-pack
 sfdt skills export --json
 ```
 
 | Option | Description |
 |---|---|
-| `--target <t>` | `claude` (default) \| `cursor` \| `codex` \| `windsurf` — IDE/agent rules; or `pack` for an `npx skills add`-compatible pack |
+| `--target <t>` | `claude`, `agents` (Codex, Cursor, Windsurf) or `pack` for an `npx skills add`-compatible pack. `cursor`, `codex` and `windsurf` are deprecated aliases of `agents` |
 | `--out <dir>` | Output directory for `--target pack` (default `./sfdt-skills-pack`) |
 | `--json` | Structured output |
 

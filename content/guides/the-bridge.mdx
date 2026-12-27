@@ -26,27 +26,22 @@ features that act on your machine or your provider account:
 The VS Code extension always shells out to the CLI directly, and additionally embeds the
 dashboard (which the CLI serves) via the bridge server.
 
-## Two transports
+## The connection
 
 ```text
-            ┌──────────────────────────────────────────────┐
- extension ─┤ (1) HTTP localhost   → http://127.0.0.1:7654  │→ sfdt ui server
-            │     bearer token from ~/.sfdt/bridge-token    │
-            │ (2) native messaging → com.sfdt.host (stdio)  │→ @sfdt/host
-            └──────────────────────────────────────────────┘
+ extension ─→ HTTP localhost → http://127.0.0.1:7654 ─→ sfdt ui server
+              bearer token from ~/.sfdt/bridge-token
 ```
-
-### 1. HTTP localhost (default)
 
 Run `sfdt ui` in any SFDT-initialized project. It binds an Express server to `127.0.0.1`
 (default port **7654**) that serves the dashboard and the bridge endpoints. The extension
 authenticates with a bearer token.
 
-### 2. Native messaging (fallback)
-
-If you can't keep `sfdt ui` running, Chrome can launch a tiny native host
-(`@sfdt/host`, registered as `com.sfdt.host`) on demand over stdio. The host mirrors the same
-request handlers as the HTTP server, so features behave identically.
+<Callout type="warning">
+  **The native messaging host is deprecated (since 0.30.0)** and will be removed in a future release.
+  The published extension cannot use it, because it does not request Chrome's `nativeMessaging`
+  permission. If you installed a host, remove it with `sfdt extension uninstall-host`.
+</Callout>
 
 ## Pairing the Chrome extension
 
@@ -64,26 +59,26 @@ The token is generated on first request and stored at `~/.sfdt/bridge-token` (mo
 
 ### Paste it into the extension
 
-Open the extension's options page, paste the token into the bridge settings, choose a transport
-(`auto`, `localhost`, or `native`), and click **Test connection**.
+Open the extension's options page, paste the token into the bridge settings, and click
+**Test connection**.
 </Steps>
 
-For the native fallback instead:
+## Which org the bridge changes
 
-```bash
-sfdt extension install-host --extension-id <your extension id>
-sfdt extension status      # verify which browsers have the host
-```
+Deploy, Rollback, Activate and Deactivate act on the project's `defaultOrg`. Since protocol 1.5 the
+request carries the id of the org open in the browser tab, and sfdt runs it only when that is the same
+org. Otherwise it answers `ORG_MISMATCH`, or `ORG_UNVERIFIED` when an id cannot be read, and changes
+nothing.
 
 ## Protocol versioning
 
-Both transports speak the versioned contract in `@sfdt/flow-core/bridge-contract.ts` (currently
-**v1.3**). Request kinds include `ping`, `version`, `deploy`, `rollback`, `quality`, `ai`,
+The bridge speaks the versioned contract in `@sfdt/flow-core/bridge-contract.ts` (currently
+**v1.5**). Request kinds include `ping`, `version`, `deploy`, `rollback`, `quality`, `ai`,
 `scan`, `compare`, `drift`, `org-health`, `telemetry.snapshot`, and the read-only manifest
 builder pair `manifest.discover` / `manifest.render` (org type/member discovery and
-package.xml / destructiveChanges.xml rendering — both also served by the native host).
+package.xml / destructiveChanges.xml rendering).
 
-- **Minor bump** (e.g. 1.2 → 1.3) — additive and backward-compatible (a new kind, a new
+- **Minor bump** (e.g. 1.4 → 1.5) — additive and backward-compatible (a new kind, a new
   optional field, a new error code).
 - **Major bump** (e.g. 1.x → 2.0) — breaking. The extension **refuses** to send across a major
   mismatch and **warns** on a minor mismatch.
@@ -91,8 +86,7 @@ package.xml / destructiveChanges.xml rendering — both also served by the nativ
 ## Health checks & the kill switch
 
 ```bash
-sfdt doctor --extension     # bridge reachable? native host? kill-switch file? telemetry?
-sfdt extension status       # native host install state per browser
+sfdt doctor --extension     # bridge reachable? kill-switch file? telemetry?
 ```
 
 Every bridge `ping` also returns the server-side **kill switch** — features listed in

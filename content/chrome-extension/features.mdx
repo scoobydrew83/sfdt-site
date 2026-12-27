@@ -250,8 +250,7 @@ Requires the bridge — the findings come from a CLI run, not from the org.
 | --- | --- |
 | `flow-list-search` | Fuzzy search over the Flow Definitions list, with status and type filters |
 | `scheduled-flow-explorer` | Lists every schedule-triggered Flow with its next run time and a relative descriptor (list or calendar view) |
-| `flow-trigger-explorer-enhancer` | Opens a cross-object panel of every active record-triggered Flow, grouped by object and timing (Before Save / After Save / Before Delete), each with its trigger event, process type, description, and a one-click **Open in Flow Builder** link — from a single live `FlowDefinitionView` query |
-| `trigger-conflicts` | Detects record-triggered Flows that overlap on the same Object · Timing · Event |
+| `trigger-conflicts` | Two views of the active record-triggered Flows, with each flow's trigger order. **All triggered flows** lists them across objects, grouped by object and timing, from one live query and without `sfdt ui`. **Conflicts** shows the flows that share an object, timing and event in the order Salesforce documents, and flags a group only when that order is not fully set or known. 🔌 Activate and Deactivate change only the org open in the tab; Deactivate asks first |
 | `subflow-graph` | SVG graph of subflow invocation relationships, with depth metrics and cycle detection |
 | `comparison-exporter` | Exports an org-vs-org Flow comparison report as TSV |
 | `flow-version-manager` 🔌 | Side panel of active/draft Flow versions with one-click activate / rollback |

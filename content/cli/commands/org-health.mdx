@@ -36,7 +36,7 @@ sfdt audit retirements --fail-within 60   # retirement radar as a CI gate
 | `unused-apex` | Apex classes with zero test coverage (heuristic) |
 | `apex-unreferenced` | Apex classes with no inbound metadata dependency |
 | `inactive-users` | Active users with no recent login (beyond `audit.inactiveUserDays`) |
-| `api-versions` | Apex classes/triggers, Flows, LWC, and Aura below `audit.minApiVersion` (Flow/LWC/Aura degrade independently if an org can't query them) |
+| `api-versions` | Apex classes/triggers, Flows, LWC, and Aura below `audit.minApiVersion`, or more than `audit.apiVersionWarnBehind` versions behind the org (Flow/LWC/Aura degrade independently if an org can't query them) |
 | `inactive-flows` | Flow definitions with no active version |
 | `inactive-validations` | Validation rules that are not active |
 | `inactive-workflows` | Workflow rules that are not active (legacy automation) |
@@ -153,42 +153,79 @@ Every `audit` and `monitor` snapshot records the org ID it ran against, so a pac
 orgs. The Chrome extension's [Org Health Index view](/chrome-extension/features) uses the same
 grouping and leaves out snapshots from a different org, or from an older CLI with no org ID.
 
-### `callermap` probe
+### The caller inventory (`callermap`)
+
+<a id="callermap-probe"></a>
 
 ```bash
-sfdt audit callermap --probe --org my-sandbox            # readable / partial / unreadable per source
-sfdt audit callermap --probe --org my-sandbox --json     # the same as a JSON envelope
-sfdt audit callermap --probe --days 7                    # shorter LoginHistory / OAuth window
+sfdt audit callermap --org my-org                    # who calls the APIs, and what a retirement breaks
+sfdt audit callermap --org my-org --days 90 --json   # a longer window, as a JSON envelope
+sfdt audit callermap --probe --org my-sandbox        # only check which data sources can be read
 ```
 
-`callermap` will list everything that signs into an org (integrations, users, AI clients), together
-with the Salesforce authentication change each one is affected by. So far only `--probe` exists: it
-checks which login and API-usage data the org exposes, so the inventory can be built on what is
-really there. It is a separate subcommand and is **not** part of `sfdt audit all`.
+Since 0.30.0 `callermap` lists the clients that sign in to the org or call its APIs, per API type and
+API version, and marks the ones an announced Salesforce retirement affects. It is read-only and is a
+separate subcommand, **not** part of `sfdt audit all`.
 
 | Option | Description |
 |---|---|
-| `--probe` | Run the data-availability probe (required for now) |
 | `--org <alias>` | Target org (defaults to `config.defaultOrg`) |
-| `--days <n>` | Lookback for LoginHistory and OAuth usage, 1–180 (default 30) |
-| `--json` | Emit the probe result as a JSON envelope |
+| `--days <n>` | Lookback window, `1`–`180` (default `30`) |
+| `--json` | Emit the result, with the list of callers, as a JSON envelope |
+| `--probe` | Only check which data sources the org exposes; lists no caller |
 
-The probe runs one query per source — `LoginHistory`, `OauthToken`, `PermissionSet` /
-`PermissionSetAssignment` (including "Use Any API Client"), `User`, and the `ApiTotalUsage`
-`EventLogFile` column list — and reports each as `readable`, `partial` (missing fields named) or
-`unreadable` (with the reason). It ends with a heuristic answer to "can this data name the calling
-app?" (`yes`, `partly`, `no`, `unknown`). A source that hits its row limit is marked `truncated`;
-its counts then come from a partial sample and may be off in either direction. A count that depends
-on a missing field is shown as unknown (`null` in JSON), not zero.
+It reads two sources and counts them apart, because one integration can be in both: `LoginHistory`
+(sign-ins; browser sign-ins are left out and counted) and the `ApiTotalUsage` event logs (every SOAP,
+REST and Bulk API call). For each source the report says what was asked for, what was really there and
+what is missing. Days that [`sfdt audit archive`](#the-evidence-archive-archive) has stored are read
+from the archive.
 
-Running `callermap` without `--probe` exits non-zero, as does a probe where no source is readable
-(usually an auth or connection problem).
+The answer is one of `affected`, `possible`, `none-found`, `no-data` or `unreadable`. "No affected
+callers" is only ever said about what was read. Affected callers do not fail the run; when no source
+can be read the command exits non-zero.
 
 <Callout type="warning">
-  The probe never writes to the org or to disk, never downloads event log files, and reduces org
-  data to counts, field names and picklist values. Two things are shown as-is: the org alias and
-  the text of any `sf` error, which can include the org's username or instance URL. Check those
-  before you share the output.
+  Without the Event Monitoring add-on an org keeps its API usage logs for **one day**, so a single run
+  sees only that day. The report names client programs, connected app ids and user ids: check it
+  before you share it. `LoginHistory` usually cannot say which program a SOAP `login()` sign-in came
+  from, only the user.
+</Callout>
+
+`--probe` reports each source as `readable`, `partial` (missing fields named) or `unreadable` (with the
+reason) and ends with a heuristic answer to "can this data name the calling app?". A source that hits
+its row limit is marked `truncated`; its counts then come from a partial sample.
+
+### The evidence archive (`archive`)
+
+```bash
+sfdt audit archive --org production                      # store what is there now
+sfdt audit archive --org production --update-baseline    # set the point to compare with
+sfdt ci init --provider github --type archive            # a pipeline that runs it every day
+```
+
+New in 0.30.0. An org without Event Monitoring keeps its API usage logs for one day, and Salesforce
+keeps Setup Audit Trail rows for 180 days. `archive` stores both, per UTC day, with the Security Health
+Check score, in `<logDir>/evidence-archive/<org id>/`. **Run it every day**: a log that expires between
+two runs is lost. It is not part of `all`.
+
+| Option | Description |
+|---|---|
+| `--org <alias>` | Target org (defaults to `config.defaultOrg`) |
+| `--days <n>` | Whole UTC days before today to fetch when they are not stored yet, `1`–`180` (default `7`) |
+| `--update-baseline` | Write the baseline from the last 7 days instead of comparing with it |
+| `--notify` | Send the result to the configured [notification channels](/cli/notifications) |
+| `--json` | Emit the result as a JSON envelope |
+
+The baseline is `.sfdt/evidence-baseline.json`; commit it. It holds counts and the health score, no
+caller and no user. The `regression` check then fails when calls that a retirement affects appear on a
+new API version or grow sharply, or when the health score drops by 5 points or more. Day files older
+than `audit.archiveRetentionDays` (default `400`) are deleted on each run.
+
+<Callout type="warning">
+  **The archive is personal data.** It holds user ids, client names and who changed what in Setup. Its
+  folder has its own `.gitignore`. In CI it is stored as a pipeline artifact, so whoever can open the
+  artifacts can read it. Not for a public repository. It has been tested against recorded answers, not
+  yet against an org that has these logs.
 </Callout>
 
 ---
@@ -213,6 +250,8 @@ sfdt monitor all --notify    # push the snapshot to notification channels
 | `deploy-history` | Recent deployment success/failure (latest failed → `fail`) |
 | `deprecated-api` | Calls on retired (30.0 and below) or deprecated (31.0–40.0) API versions, counted per version from the ApiTotalUsage event logs — see [below](#deprecated-api) |
 | `flow-errors` | Paused (potentially stuck) flow interviews |
+| `apex-compile` | Apex classes and triggers that do not compile, or compile with warnings (`sf apex get compile-status`; needs API 68.0 or later). Any result is a `warn` |
+| `record-counts` | Objects that grew by `monitoring.recordGrowthWarnPercent` or more since the previous snapshot of the same org, and objects over 200,000 records. The counts are approximate |
 | `backup` | Metadata backup (see below) |
 
 | Option | Description |
@@ -251,17 +290,35 @@ reads at most 50 logs.
   `API_VERSION` column, a log larger than 32 MB (skipped and named), a `LogDate` that cannot be
   read, or the 50-log limit.
 
-With no log at all the check is `ok` and says that nothing was read. **The finding shape changed:**
+The summary ends with the log history that was really there, next to the days asked for. With no log
+at all the check is `ok` and says that nothing was read. **The finding shape changed:**
 `{ name, version, calls, band }` instead of `{ date, bytes }`.
 
 ### `sfdt monitor backup`
 
-Retrieves a full metadata backup into `monitoring.backupDir`.
+Retrieves the components the org lists into a new folder,
+`<monitoring.backupDir>/<org>-<timestamp>/`, and reports what is in that folder afterwards.
 
 ```bash
 sfdt monitor backup
 sfdt monitor backup --org production --json
 ```
+
+| Status | Meaning | Exit code |
+|---|---|---|
+| `ok` | Every component the org listed has a file in the folder | `0` |
+| `warn` | A partial backup: some components are missing, or Profile and PermissionSet files hold only part of their access. The findings give the reasons | `0` |
+| `error` | Nothing was backed up, components are missing without a reason, or the backup directory was refused | `1` |
+
+A metadata type the org names but whose components cannot be listed is left out, with a warning on
+stderr only. A backup changes neither your project's source nor its source tracking.
+
+<Callout type="warning">
+  **Since 0.30.0 `monitoring.backupDir` must be a real directory inside the project,** outside every
+  package directory of `sfdx-project.json` and not reached through a symbolic link. Any other value is
+  refused before the org is read. To keep backups out of git, add the folder to `.gitignore`, **not**
+  to `.forceignore`: the Salesforce CLI writes nothing into a directory that `.forceignore` excludes.
+</Callout>
 
 ---
 
@@ -442,8 +499,9 @@ deployment with everything that implies.
 
 <Callout type="warning">
   Toggling automation changes how the org behaves for **every user, immediately**. A production org
-  requires `--production`, and detection fails safe: an org whose sandbox status cannot be read is
-  treated as production. Every change is recorded in the [ledger](/cli/commands/config-utils#sfdt-ledger),
+  requires `--production`. The org itself is asked, and detection fails safe: an org whose sandbox
+  status cannot be read is treated as production, and so is a Developer Edition org. Sandboxes and
+  scratch orgs do not need the flag. Every change is recorded in the [ledger](/cli/commands/config-utils#sfdt-ledger),
   so `sfdt ledger undo` restores the prior state.
 </Callout>
 
@@ -461,6 +519,7 @@ sfdt permissions matrix --object Account
 sfdt permissions drift Account
 sfdt permissions grant Account.Region__c --parent "Sales Ops" --level edit
 sfdt permissions revoke Account.SSN__c --parent "Sales Ops"
+sfdt permissions assign --parent "Sales Ops" --user ana@example.com
 sfdt permissions fix Account --dry-run
 ```
 
@@ -470,6 +529,7 @@ sfdt permissions fix Account --dry-run
 | `drift <object>` | Compare org grants against the repository |
 | `grant <Object.Field...>` | Grant field access on a permission set |
 | `revoke <Object.Field...>` | Remove field access |
+| `assign` | Assign a permission set (`--parent`) to one user (`--user <username>`); `sfdt ledger undo` can remove it again |
 | `fix <object>` | Apply the grants your repo declares but the org is missing |
 
 Reports what is **granted**, never "effective": muting permission sets cannot be queried, and a
@@ -511,7 +571,8 @@ A save reports exactly one of three outcomes: **saved**, **nothing was saved**, 
 unknown** — the last when a request times out and the write may in fact have committed. Exiting `0`
 on an unknown outcome would tell a script the change landed.
 
-Common options: `--org <alias>`, `--sobject <name>`, `--dry-run`, `--json`.
+Common options: `--org <alias>`, `--sobject <name>`, `--dry-run`, `--json`. `edit` and `clone` also take
+`--skip-assignment-rules`, which skips the org's active lead and case assignment rules on that write.
 
 ---
 
@@ -625,7 +686,7 @@ sfdt versions --json             # full report for scripting / MCP
 | `--json` | Emit the full report (histograms, outliers, thresholds) as JSON |
 
 Output shows per-type version histograms (red = below `audit.minApiVersion`, yellow = behind
-the org ceiling when `audit.apiVersionWarnBehind` is set), the org's max API version and
+the org ceiling when `audit.apiVersionWarnBehind` is above 0; the default is 8, about three years), the org's max API version and
 release (e.g. `Org max: v67 — Summer '26`), and the outlier components with a
 `below-floor` / `behind-ceiling` reason each.
 
