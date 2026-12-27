@@ -17,6 +17,36 @@ repository; this page summarizes recent highlights.
   [Extension `CHANGELOG.md`](https://github.com/scoobydrew83/sfdt/blob/main/extension/CHANGELOG.md)
 </Callout>
 
+## `@sfdt/cli` — 0.30.1
+
+A security and bug-fix release. Before you upgrade:
+
+- **Gemini CLI 0.40.0 or later is required** when you use the `gemini` provider. See
+  [AI providers](/cli/ai-providers#providers).
+- **In a project with more than one package directory,** a changed file with no metadata type in any of
+  them now stops a manifest or smart deploy. Add it to `.forceignore` if it is not metadata.
+
+Security:
+
+- **sfdt refuses Gemini CLI older than 0.40.0,** which runs the hooks and MCP servers of any project it
+  starts in.
+- **`sfdt changelog`, `release`, `manifest` and `pr-description --output` no longer write through a
+  symlink** that a repository committed. The dashboard's saves of release notes, changelog and manifests
+  are refused the same way.
+- **`sfdt explain` no longer reads a log through a symlink,** which could send a private file to your AI
+  provider.
+- **The dashboard does not load remote images,** and `nodemailer` is 10.6.11 or later.
+
+Fixed:
+
+- **Changes in every package directory are now compared,** not only the default one, by `sfdt manifest`,
+  `deploy --smart`, `pr-description`, `review` and the dashboard. See
+  [`sfdt manifest`](/cli/commands/metadata#sfdt-manifest).
+- **A component that is still on disk is no longer deleted because git does not list it.** More deletions
+  can be held back than before, each with a reason.
+- **The dashboard's AI chat works again with Claude.**
+- **`sfdt flow map`** no longer mixes up the test results of flows with the same name.
+
 ## `@sfdt/cli` — 0.30.0
 
 Removes what 0.29.0 deprecated, asks the org itself whether it is production, and adds caller and

@@ -425,18 +425,20 @@ Creates, deletes, lists, and pools scratch orgs.
 ```bash
 sfdt scratch create --alias feature-x --days 7
 sfdt scratch list
-sfdt scratch delete --alias feature-x
-sfdt scratch pool --size 3
+sfdt scratch delete feature-x         # asks first; --yes skips the question
+sfdt scratch pool status
+sfdt scratch pool fill                # create orgs up to the configured size
 ```
 
 | Subcommand | Description |
 |---|---|
 | `create` | Create a scratch org from `scratch.definitionFile` |
-| `delete` | Delete a scratch org |
+| `delete <target>` | Delete a scratch org |
 | `list` | List active scratch orgs |
-| `pool` | Manage a pre-created pool |
+| `pool status` / `pool fill` | Show the pre-created pool, or fill it to its configured size |
 
-Options: `--alias <name>`, `--days <n>`, `--size <n>`, `--json`.
+Options: `--alias <name>` and `--days <n>` (1–30) for `create`, `--yes` for `delete`,
+`--size <n>` for `pool fill` (overrides `scratch.poolSize`), and `--json`.
 
 ---
 
@@ -515,7 +517,7 @@ Object and field access — what is **granted**, by which profile or permission 
 disagrees with your repository.
 
 ```bash
-sfdt permissions matrix --object Account
+sfdt permissions matrix Account
 sfdt permissions drift Account
 sfdt permissions grant Account.Region__c --parent "Sales Ops" --level edit
 sfdt permissions revoke Account.SSN__c --parent "Sales Ops"
@@ -525,7 +527,7 @@ sfdt permissions fix Account --dry-run
 
 | Subcommand | Description |
 |---|---|
-| `matrix` | What each profile and permission set grants |
+| `matrix <Object>` | What each profile and permission set grants |
 | `drift <object>` | Compare org grants against the repository |
 | `grant <Object.Field...>` | Grant field access on a permission set |
 | `revoke <Object.Field...>` | Remove field access |

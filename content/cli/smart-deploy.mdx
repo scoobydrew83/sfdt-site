@@ -24,7 +24,8 @@ sfdt deploy --smart --pr-comment                   # decorate the PR with the re
 
 1. **Delta** — computes changed metadata between `--delta-base` (default `main`, or
    `deployment.smart.deltaBase`) and `--delta-head` (default `HEAD`) using the same engine as
-   `sfdt manifest`. Additive and destructive changes are separated automatically. A changed file with
+   `sfdt manifest`. Every package directory of `sfdx-project.json` is compared, not only the default
+   one. Additive and destructive changes are separated automatically. A changed file with
    no metadata type stops the run before any deploy; add it to `.forceignore` if it is not metadata
    (see [`sfdt manifest`](/cli/commands/metadata#sfdt-manifest)).
 2. **Overwrite protection** — members listed in `package-no-overwrite.xml` (configurable;

@@ -65,12 +65,30 @@ sfdt manifest --ai-cleanup                       # run AI dependency check
   from source with `sf project deploy start --source-dir`.
 </Callout>
 
+**Which folders are compared.** Every package directory of `sfdx-project.json`, each as a whole folder.
+Before 0.30.1, changes outside the default package directory could be left out without a word. A change
+outside every package directory is not compared. A package directory outside the project
+(`../shared`) is left out too, with one warning.
+
 **Deletions.** A component goes into `destructiveChanges.xml` only when nothing at the head ref can be
 that component, in any package directory. A git rename deletes the old name and adds the new one,
 deleting one file of a bundle that still exists redeploys the bundle, and a rename that changes only
 the case of a name deletes nothing. A removed component that the source may still hold is **not**
 deleted and is listed with the reason. Custom labels are handled one by one: added and changed labels
 are in the manifest, a removed label goes to the destructive list.
+
+Since 0.30.1 these also hold deletions back:
+
+- **A component that is still on disk** in a package directory, in files git ignores, files not committed
+  yet, or behind a symlink or submodule. Only that component is held back.
+- **A source whose files cannot be listed** (code `source-unlisted`): a package directory outside the
+  project that git cannot list or that holds no file, a symlink that leads nowhere, or a submodule that is
+  not checked out at the project's commit. Every deletion of that run is held back. For a submodule, run
+  `git submodule update --init --recursive`.
+
+`sfdt deploy --smart` and `sfdt release` follow the same deletion rules.
+
+`sfdt manifest` refuses to write its files through a symlink.
 
 See [Multi-package projects](/cli/workflows/multi-package) for the scoped workflow.
 

@@ -299,7 +299,8 @@ sfdt coverage --org production --json
 ## `sfdt changelog`
 
 Manages changelog files. Three subcommands. All accept `--package <name>` to scope to a package
-changelog (`changelogs/<name>.md`); without it, they operate on the global `CHANGELOG.md`.
+changelog (`changelogs/<name>.md`); without it, they operate on the global `CHANGELOG.md`. Since 0.30.1
+a changelog that is a symlink is refused, also when it points inside the project.
 
 ### `sfdt changelog generate`
 
