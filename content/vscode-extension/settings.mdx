@@ -1,25 +1,27 @@
 ---
 title: Settings
-description: The workspace-scoped settings for the SFDT VS Code extension — CLI path, default org, dashboard port, and per-org window theming.
+description: The settings for the SFDT VS Code extension — CLI path, default org, dashboard port, and per-org window theming.
 ---
+
+import { Callout } from 'nextra/components'
 
 # Settings
 
-The extension contributes four settings under the `sfdt.*` namespace. All are
-workspace-scoped, so different projects can target different orgs and CLI binaries.
+The extension contributes four settings under the `sfdt.*` namespace. You can set three of them per
+workspace, so different projects can target different orgs. `sfdt.cliPath` is read from your user
+settings only.
 
 | Setting | Type | Default | Description |
 | --- | --- | --- | --- |
-| `sfdt.cliPath` | string | `"sfdt"` | Path to the sfdt CLI binary. Defaults to `sfdt` on your `PATH`; set an absolute path if the CLI isn't found. |
+| `sfdt.cliPath` | string | `"sfdt"` | Path to the sfdt CLI binary. Defaults to `sfdt` on your `PATH`; set an absolute path if the CLI isn't found. User settings only; a workspace cannot set it. |
 | `sfdt.defaultOrg` | string | `""` | Org alias passed to commands via `--org`. Empty uses the project's configured `defaultOrg`. |
 | `sfdt.dashboardPort` | number | `7654` | Port the `sfdt ui` dashboard server listens on. |
 | `sfdt.orgColor` | boolean | `false` | Opt in to tint the VS Code window by org type (production = red, sandbox = orange, scratch/developer = green) to prevent wrong-org mistakes. When enabled it merges its colour keys into the workspace's `workbench.colorCustomizations` (`.vscode/settings.json`), keeping your own colours; turning it off (or switching org) removes only the keys it wrote, and nothing is written when nothing changes. |
 
-## Example `settings.json`
+## Example workspace `settings.json`
 
 ```json
 {
-  "sfdt.cliPath": "sfdt",
   "sfdt.defaultOrg": "dev-sandbox",
   "sfdt.dashboardPort": 7654,
   "sfdt.orgColor": true
@@ -27,13 +29,19 @@ workspace-scoped, so different projects can target different orgs and CLI binari
 ```
 
 If `sfdt` isn't on your `PATH` (for example when using a Node version manager), point
-`sfdt.cliPath` at the resolved binary:
+`sfdt.cliPath` at the resolved binary in your **user** settings (**Preferences: Open User Settings (JSON)**):
 
 ```json
 {
   "sfdt.cliPath": "/Users/you/.nvm/versions/node/v22.18.0/bin/sfdt"
 }
 ```
+
+<Callout type="warning">
+  **Since 0.9.0 a workspace can no longer choose the `sfdt` program.** A `sfdt.cliPath` in a project's
+  `.vscode/settings.json` is ignored, so a project you open cannot name another program to run. If you set it
+  in a workspace, move it to your user settings.
+</Callout>
 
 ## Setting the org interactively
 

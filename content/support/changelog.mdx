@@ -17,6 +17,60 @@ repository; this page summarizes recent highlights.
   [Extension `CHANGELOG.md`](https://github.com/scoobydrew83/sfdt/blob/main/extension/CHANGELOG.md)
 </Callout>
 
+## `@sfdt/cli` — 0.31.0
+
+Adds an overwrite guard to smart deploys, makes `sfdt review` usable as a CI gate, and stops a repository you
+only check from running code. **If you run `sfdt release` at a terminal on 0.30.0 or 0.30.1, upgrade:** it
+stops there with an error at its first menu. Before you upgrade:
+
+- **`sfdt deploy --smart` now asks the target org who last changed each member** and warns when the org copy
+  changed. Set `deployment.smart.overwriteGuard` to `"off"` to skip those calls. See
+  [Overwrite guard](/cli/smart-deploy#overwrite-guard).
+- **`sfdt review` exits `1` where it used to exit `0` without an answer,** for example on an unknown `--base`
+  or when the AI provider fails, and sends only files in your package directories to the AI provider. See
+  [`sfdt review`](/cli/commands/ai#sfdt-review).
+- **Code Analyzer does not run when `code-analyzer.yml` has a setting not known to be safe,** and
+  `sfdt quality --gate` then fails. If you trust the repository, set `SFDT_ALLOW_UNSAFE_CONFIG=1`. See
+  [Code Analyzer configuration](/cli/commands/testing-quality#code-analyzer-configuration).
+- **`sfdt quality --gate` fails on a changed link or submodule** in a package directory, and scans a package
+  directory that is new in `sfdx-project.json` in full. See
+  [Delta quality gate](/cli/commands/testing-quality#delta-quality-gate).
+- **A `logs` folder that is a link out of the project is refused,** and `sfdt test`, `sfdt drift` and
+  `sfdt rollback` stop before they start. [`sfdt skills export`](/cli/skills) refuses such links too.
+- **`sfdt explain` with no file reads the latest deploy log only,** no longer the newest log of any kind.
+
+Security:
+
+- **Code Analyzer does not run code from the repository it scans,** through its settings or through packages
+  in the project's `node_modules`.
+- **sfdt does not write its own files through a link in the repository.**
+- **An `.npmrc` in a repository can no longer read environment variables through `sf`.** The GitHub Action and
+  the CI templates have the fix too; [regenerate pipelines](/cli/ci-cd#workflow-types) you already have.
+- **On Windows, sfdt finds `sf`, `git` and the other tools on `PATH` only.**
+- See [Security & privacy](/guides/security#repositories-you-did-not-write).
+
+New and fixed:
+
+- **`sfdt review --json`, `--fail-on` and `--comment`.** The review also starts from Code Analyzer findings
+  when Code Analyzer is installed.
+- **`sfdt explain` reads the JSON result of a deploy** and knows more errors offline. See
+  [`sfdt explain`](/cli/commands/ai#sfdt-explain).
+- **`sfdt quality` runs Code Analyzer on a Mac** with the bash of macOS. Before, it stopped without a scan and
+  still exited `0`.
+- **AI answers that were asked for but never shown** are printed, or the reason there is none.
+- **Removed:** the bash scripts that 0.30.0 replaced, and with them the variables `SFDT_PACKAGE_DIRS`,
+  `SFDT_PACKAGE_TARGET` and `SFDT_RELEASE_NAME`.
+
+## `sfdt.sfdt-devtools` (VS Code) — 0.9.0
+
+Needs VS Code 1.129 or later. Made for `@sfdt/cli` 0.31.0.
+
+- **`sfdt.cliPath` is read from your user settings only,** so a project cannot name another program. If you set
+  it in a workspace, move it to your user settings. See [Settings](/vscode-extension/settings).
+- **On Windows, the extension starts `sfdt`, `sf`, `git` and `node` from `PATH` only,** not from the workspace
+  folder.
+- **An `.npmrc` in the workspace can no longer read environment variables** through the version checks.
+
 ## `@sfdt/cli` — 0.30.1
 
 A security and bug-fix release. Before you upgrade:

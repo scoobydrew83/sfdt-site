@@ -48,7 +48,10 @@ when a changed file has no metadata type, and when the deploy or validation fail
 could be retrieved, it goes on with that part and warns.
 
 The deploy step uses the [Smart Deploy](/cli/smart-deploy) engine, so overwrite protection and
-smart test selection apply.
+smart test selection apply. So does the [overwrite guard](/cli/smart-deploy#overwrite-guard), against
+`--target` and in the mode of `deployment.smart.overwriteGuard`; there is no flag for it here. With
+`--execute` and `block`, a changed or unverified member stops the deploy and the exit code is `1`, but the
+retrieved metadata is already committed locally.
 
 <Callout type="info">
   **Cross-org release check.** When `--source` and `--target` run different Salesforce releases

@@ -46,6 +46,10 @@ version. They give an agent without an MCP connection the same commands. Export 
 `--target cursor`, `codex` and `windsurf` are deprecated aliases of `agents` since 0.30.0 and no longer
 write `.cursorrules`, `.codexrules` or `.windsurfrules`. A file left from an earlier export is kept.
 
+Since 0.31.0 the export stops with an error when `AGENTS.md` or another file it writes is a link that leads
+out of the project. Links inside the project work as before, and a folder you name with `--out` can be a
+link.
+
 ## The skills
 
 | Skill | What it teaches |

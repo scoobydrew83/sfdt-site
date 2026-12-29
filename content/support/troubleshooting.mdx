@@ -26,7 +26,10 @@ sfdt doctor --extension --json
 | Errors about `node:sqlite` | Node older than 22.19.0. Upgrade Node — see [Requirements](/getting-started/requirements). |
 | `jq: command not found` / script errors | Install `jq` (1.6+) and ensure bash 4+ (`brew install bash jq` on macOS). |
 | `sf` not found / auth errors | Install and authenticate the Salesforce CLI (`sf org login web`). |
-| Deploy fails with a wall of errors | `sfdt explain --latest` (AI + heuristics), or open the dashboard's **Explain** page. |
+| Deploy fails with a wall of errors | `sf project deploy report --use-most-recent --json \| sfdt explain --from-stdin` (AI + heuristics), or open the dashboard's **Explain** page. |
+| Code Analyzer is skipped and names a setting in `code-analyzer.yml` | The setting is not known to be safe. If you trust the repository, set `SFDT_ALLOW_UNSAFE_CONFIG=1` — see [Code Analyzer configuration](/cli/commands/testing-quality#code-analyzer-configuration). |
+| `Invalid path …: resolves outside the project` or `symlinks are not allowed` | `logs`, `.sfdt` or a file sfdt writes is a link. Use a real folder or file inside the project. |
+| `sfdt deploy --smart` lists many members as unverified | No sync is recorded for that org yet, as on a fresh checkout — see [Overwrite guard](/cli/smart-deploy#overwrite-guard). |
 | Config warns about `packageDirectories` | A path in `sfdx-project.json` doesn't exist on disk — fix the path or create the folder. |
 
 ## Bridge / extensions
@@ -44,7 +47,7 @@ sfdt doctor --extension --json
 
 | Symptom | Likely cause / fix |
 |---|---|
-| "sfdt not found" | Set `sfdt.cliPath` to the binary, or put `sfdt` on `PATH`. |
+| "sfdt not found" | Set `sfdt.cliPath` to the binary in your user settings, or put `sfdt` on `PATH`. |
 | Org Health sidebar empty | Run `SFDT: Run Org Audit` / `SFDT: Run Org Monitor` to generate snapshots. |
 | Commands target the wrong org | Set a default with `SFDT: Set Default Org` (`sfdt.defaultOrg`). |
 | Dashboard won't open | Port in use — change `sfdt.dashboardPort`, or close a running `sfdt ui`. |

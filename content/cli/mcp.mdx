@@ -198,6 +198,13 @@ org tools. The old `production` argument of some tools is gone.
   `sfdt_validate`, which covers manifest and smart validations. See [Smart Deploy](/cli/smart-deploy).
 </Callout>
 
+<Callout type="info">
+  **Overwrite guard.** `sfdt_deploy` with `smart: true`, and `sfdt_retrofit`, run the
+  [overwrite guard](/cli/smart-deploy#overwrite-guard) in the mode of `deployment.smart.overwriteGuard`; no
+  tool argument changes it. With `block`, a changed or unverified member stops a real deploy and the tool
+  returns an error. The result does not name the members: run `sfdt deploy --smart --dry-run` to see them.
+</Callout>
+
 <Callout type="warning">
   **`testLevel` on `sfdt_validate` and `sfdt_deploy`:** `RunRelevantTests` is Beta, and Salesforce
   material advises against it in production pipelines. Prefer `RunLocalTests` for production.
