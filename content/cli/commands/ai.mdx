@@ -17,22 +17,35 @@ import { Callout } from 'nextra/components'
 
 ## `sfdt explain`
 
-Analyzes a Salesforce deployment error log. Always runs a fast heuristic scan first
-(offline-capable), then optionally passes the log to AI for a deeper analysis.
+Analyzes a failed Salesforce deployment, from a log or from the JSON result of the deploy. Always runs a
+fast offline analysis first, then optionally asks AI for a deeper one.
 
 ```bash
-sfdt explain                          # analyze the most recent log in logs/
+sf project deploy report --use-most-recent --json | sfdt explain --from-stdin   # structured result (best)
+sfdt explain                          # analyze the newest deploy log in logs/
 sfdt explain logs/deploy-2026-04.log  # analyze a specific file
 sfdt explain --from-stdin             # pipe a log from another command
 sf project deploy start ... 2>&1 | sfdt explain --from-stdin
-sfdt explain --latest                 # explicitly use the most recent log
+sfdt explain --latest                 # the same as no file
 ```
 
 | Option | Description |
 |---|---|
 | `[file]` | Path to a log file to analyze |
 | `--from-stdin` | Read log content from stdin (pipe-friendly) |
-| `--latest` | Explicitly use the most recently modified log |
+| `--latest` | Use the newest deploy log or deploy-history entry (the default) |
+| `--agent` | Non-interactive mode: never blocks on the AI session |
+
+**Without a file.** Since 0.31.0 `sfdt explain` reads the newest deploy log at the top of the log directory
+(`deploy*.log`, `deploy*.txt` or `deploy*.json`) or deploy-history entry (`logs/deploy-results/*.json`, saved
+by a successful `sfdt deploy`). It no longer takes a test or quality log because that is newer. When there is
+none it says so and exits `1`. For a deploy that failed in your terminal, pipe the report in as in the first
+example.
+
+**Structured results.** Given the output of `sf project deploy start|validate|report|resume|quick --json`,
+`sfdt explain` reads the component failures, test failures, coverage warnings and notifications from it,
+with component, file and line, whatever their wording. The AI then gets these failures instead of the whole
+JSON. When they do not fit in the prompt, the command says how many it left out.
 
 <Callout type="info">
   Since 0.30.1 `sfdt explain` refuses a log file that is a symlink, and a `logs` folder that is a link to a
@@ -40,11 +53,15 @@ sfdt explain --latest                 # explicitly use the most recent log
 </Callout>
 
 **Heuristic patterns (no AI required):** missing fields on objects, unknown Apex symbols,
-undefined types, coverage failures, insufficient access, duplicate values, inaccessible entities.
+undefined types, coverage failures, insufficient access, duplicate values, inaccessible entities. Since
+0.31.0 also components deployed in the wrong order, triggers, flows and validation rules that stop a save,
+failed Apex tests and assertions, and retired API versions.
 
 **AI analysis (when enabled):** a structured report with Root Cause, Failing Components,
-Suggested Fixes (with file paths and commands), and References. Logs over 512 KB are truncated to
-the tail before being sent.
+Suggested Fixes (with file paths and commands), and References. Of a plain-text log over 512 KB only the
+tail is analyzed; a structured result is read whole, up to 64 MB. When the AI run fails, gives no answer or
+is cut off, the command prints the reason and exits `1`. With AI off it prints the offline analysis and
+exits `0`.
 
 ---
 
@@ -57,19 +74,54 @@ categories, each rated CRITICAL / HIGH / MEDIUM / LOW with a line reference.
 sfdt review
 sfdt review --base develop
 sfdt review --base origin/main
+sfdt review --base origin/main --fail-on high --comment   # CI: post the review, fail on HIGH or CRITICAL
+sfdt review --json > review.json
 ```
 
 | Option | Description |
 |---|---|
-| `--base <branch>` | Base branch to diff against (default `main`) |
+| `--base <branch>` | Base branch to diff against (default `main`). An empty value is refused |
+| `--agent` | Non-interactive mode; the review is printed when it is done |
+| `--max-diff-kb <n>` | Cap on the diff sent to the AI, in KB (default `96`). Files that do not fit are left out and named; a single larger file is cut. With `claude`, `gemini` and `openai` the cap is lowered when the prompt would not fit on the command line |
+| `--no-code-analyzer` | Do not run Code Analyzer on the changed files first |
+| `--fail-on <severity>` | Exit `1` when a finding is at or above `critical`, `high`, `medium` or `low`, and when the review has no clear verdict or did not see the whole change |
+| `--comment` | Post the review on the pull request with the GitHub CLI (`gh`); exit `1` if it cannot be posted |
+| `--pr <number>` | Pull request for `--comment` (default: the one of the current branch) |
+| `--json` | One JSON envelope: reviewed and left-out files, the Code Analyzer result, `findings`, `counts`, `findingsReliable`, the `gate` result and the review text |
 
 **What it checks:**
 
 - **Governor Limits & Performance** — SOQL/DML in loops, unbulkified ops, missing `LIMIT`.
-- **Security** — missing CRUD/FLS checks, SOQL injection, sensitive data in debug logs.
+- **Security** — SOQL and DML that skip the running user's access checks, SOQL injection, sensitive data in
+  debug logs. It recommends `WITH USER_MODE` and `AccessLevel.USER_MODE`, never `WITH SECURITY_ENFORCED`,
+  which does not compile at API 67.0 and later. The advice follows the `apiVersion` of each class or trigger.
 - **Null Safety & Error Handling** — missing null checks, unhandled `@AuraEnabled` exceptions.
 - **Test Coverage** — changed Apex without test updates, missing assertions, no bulk tests.
 - **LWC Best Practices** — wire vs imperative misuse, missing cleanup in `disconnectedCallback`.
+
+**What is sent to the AI.** Since 0.31.0 only changed files in the package directories of
+`sfdx-project.json`. Lockfiles, CI files, other files outside them and static resources are not sent.
+
+**Code Analyzer first.** When Code Analyzer v5 is installed, the review runs it on the changed files and
+gives the model the violations to confirm or dismiss. It never installs the plugin; without it the review
+says so and goes on. The same happens when the project's `code-analyzer.yml` is
+[refused](/cli/commands/testing-quality#code-analyzer-configuration).
+
+**Exit codes.** Without `--fail-on` the exit code does not depend on the findings. Since 0.31.0 the command
+exits `1` when it has no answer:
+
+- `git diff` fails, for example on an unknown `--base` in a shallow clone;
+- git lists changed files but gives no text for any of them (images and other binary assets aside);
+- the AI provider fails, returns nothing or reports that its answer was cut off.
+
+When every changed file is outside the package directories, a static resource or a binary asset, there is
+nothing to review and the exit code is `0`.
+
+**The `--fail-on` gate** also fails when the review did not see all of the change: a file the size cap cut or
+left out, a file git treats as binary (a changed image, font, archive, media, PDF or Office file is named but
+does not fail the gate), a symbolic link or submodule, a package directory outside the project folder, or
+text that was redacted as a secret and may be code. It judges what the model reported, so read the review as
+well.
 
 Requires `features.ai: true`.
 
@@ -116,5 +168,7 @@ ad-hoc queries from scripts or the terminal.
 sfdt ai prompt "Summarize the latest deployment log"
 sfdt ai prompt "What does FIELD_CUSTOM_VALIDATION_EXCEPTION mean in Salesforce?"
 ```
+
+When the provider fails, gives no answer or is cut off, the reason is printed and the exit code is `1`.
 
 Requires `features.ai: true`.

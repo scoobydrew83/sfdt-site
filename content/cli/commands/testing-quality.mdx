@@ -146,6 +146,16 @@ package directories, compares the violations with a committed baseline
 new, and a renamed file's baseline entries follow it to the new path. A scan that cannot run fails
 the gate.
 
+Since 0.31.0:
+
+- **The gate fails on a changed link or submodule** in a package directory, and on a change behind such a
+  link that is not scanned under its own name. Code Analyzer does not scan what is behind it. The summary and
+  `unscannedLinks` in `--json` name it. Commit the files themselves instead.
+- **A package directory that is new in `sfdx-project.json` since the base is scanned in full.** Violations
+  already in that folder count as new until you update the baseline.
+- **The gate fails when `code-analyzer.yml` has a setting not known to be safe,** because the scan does not
+  run. See [Code Analyzer configuration](#code-analyzer-configuration).
+
 ```bash
 sfdt quality --gate --update-baseline            # write the baseline (a full scan when --base is not given)
 sfdt quality --gate --base origin/main           # fail on new violations in the changed files
@@ -163,6 +173,29 @@ sfdt quality --gate --severity-threshold 2 --pr-comment
 
 The result is joined with the Flow findings of the changed flows and the latest Apex test coverage
 in `logs/quality-gate-latest.json`; `sfdt pr comment --type quality` posts the same summary.
+
+### Code Analyzer configuration
+
+Code Analyzer reads `code-analyzer.yml` (or `.yaml`) from the project folder, and some of its settings run
+code or load rules that can send data out. A branch you only want to check could set them. Since 0.31.0
+`sfdt quality`, `sfdt quality --gate`, `sfdt review` and the dashboard read that file first and do not start
+Code Analyzer when it has a setting that is not known to be safe. They name the setting.
+
+| Setting | Runs? |
+|---|---|
+| Rule overrides, `ignores`, `suppressions`, custom regex rules, and the file `sf code-analyzer config` generates | Yes, as before |
+| `eslint_config_file`, `auto_discover_eslint_config`, `python_command`, `java_command`, `java_classpath_entries`, `custom_rulesets`, and any setting sfdt does not know | No |
+
+`sfdt quality` then reports the scan as **SKIPPED**, `sfdt quality --gate` fails, and `sfdt review` goes on
+without rule-based findings. If you trust the repository, allow every setting:
+
+```bash
+export SFDT_ALLOW_UNSAFE_CONFIG=1
+```
+
+Code Analyzer's ESLint rules also no longer load packages from the project's `node_modules`. The results stay
+the same, except in a project that sets `eslint_ignore_file`: there, `eslint-disable` comments have no
+effect.
 
 ---
 

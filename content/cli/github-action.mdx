@@ -98,6 +98,9 @@ immutable references — with `cli-version: auto` that also pins the CLI version
     (branch names, PR titles, issue text) to `command` with `allow-shell-command: 'true'` — that
     mode runs the string through a shell.
   - The JWT key is written to a temp file and always deleted (trap on exit).
+  - Since 0.31.0 the action turns off the version check of `sf` (`SF_SKIP_NEW_VERSION_CHECK`) when it signs
+    in, so an `.npmrc` in the repository cannot read environment variables through it. Set the variable
+    yourself on steps that call `sf` directly.
 </Callout>
 
 <Callout type="info">

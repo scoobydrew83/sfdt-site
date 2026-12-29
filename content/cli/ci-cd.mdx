@@ -125,7 +125,8 @@ accepts `--auth` and `--runner`).
   engines can run; with `--runner docker` the sfdt image already carries both.
 - **`release`** — approval-gated real deploy from the protected `--branch`: deploys the delta
   since the **last git tag** with `deploy --smart --notify`. Tag each release (e.g.
-  `sfdt release <version>` or `sfdt deploy --tag`) so the delta stays small.
+  `sfdt release <version>` or `sfdt deploy --tag`) so the delta stays small. A fresh checkout has no
+  recorded sync, so do not set the [overwrite guard](/cli/smart-deploy#overwrite-guard) to `block` here.
 - **`scratch`** — scratch-org CI: creates a 1-day scratch org from the Dev Hub, deploys source,
   runs `RunLocalTests` with coverage, optionally runs LWC Jest tests (the step is emitted
   commented-out unless a Jest setup is detected in the project), and **always deletes the org**
@@ -146,6 +147,15 @@ accepts `--auth` and `--runner`).
   on Bitbucket, only with `SFDT_BITBUCKET_TOKEN`). On GitHub, everyone who can read the repository can
   open it: do not use `--type archive` in a public repository. On Azure, set `SFDT_ARCHIVE_FIRST_RUN` to
   `true` for the first run only, then delete it. These templates have not been run on their providers yet.
+</Callout>
+
+<Callout type="warning">
+  **Regenerate pipelines produced before 0.31.0.** `sf` looks for a newer version of itself at the registry
+  that an `.npmrc` in the project names, and that file can put environment variables such as a CI token into
+  the address. The templates now set `SF_SKIP_NEW_VERSION_CHECK=true` on their `sf` commands, and sfdt sets
+  it for every program it starts. Run `sfdt ci init` again with `--force`, which replaces your own edits, or
+  add the variable to your `sf` steps yourself. The templates start sfdt with `npx`, which also reads the
+  project's `.npmrc`: do not give secrets to pipelines that run code you do not trust.
 </Callout>
 
 ### Release approval gating, per provider
@@ -280,8 +290,20 @@ Explain failures automatically:
 ```yaml
 - name: Explain failure
   if: failure()
-  run: sfdt explain --latest
+  run: sf project deploy report --use-most-recent --json | sfdt explain --from-stdin
 ```
+
+Review a pull request, post the result and fail the job on a HIGH or CRITICAL finding (needs `gh`, the
+`pull-requests: write` permission and the base branch fetched):
+
+```yaml
+- name: AI review
+  run: sfdt review --base origin/main --comment --fail-on high
+  env:
+    GH_TOKEN: ${{ github.token }}
+```
+
+See [`sfdt review`](/cli/commands/ai#sfdt-review) for what fails the gate.
 
 <Callout type="warning">
   For AI commands in CI, install and authenticate **Gemini** or **OpenAI** before running sfdt.

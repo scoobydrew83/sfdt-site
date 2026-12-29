@@ -16,28 +16,31 @@ a fix list — offline first, then AI if enabled.
 sfdt explain
 ```
 
-Reads the most recent log in `logs/`, runs the offline heuristic scan, and (if AI is on) adds a
-structured Root Cause / Failing Components / Suggested Fixes / References report.
+Reads the newest deploy log or deploy-history entry in `logs/`, runs the offline heuristic scan, and (if AI
+is on) adds a structured Root Cause / Failing Components / Suggested Fixes / References report. A deploy that
+failed in your terminal may not have left a log there: pipe it in as below.
 
 ## Pipe a failure straight in
 
 ```bash
-sf project deploy start --manifest manifest/release/preview-package.xml 2>&1 | sfdt explain --from-stdin
+sf project deploy report --use-most-recent --json | sfdt explain --from-stdin
+sf project deploy start --manifest manifest/release/preview-package.xml --json | sfdt explain --from-stdin
 ```
 
 `--from-stdin` reads the log from the pipe, so you can analyze a failure the instant it happens
-without saving a file first.
+without saving a file first. With `--json`, `sfdt explain` reads every failure with its component, file and
+line. Plain terminal output works too, and is matched against known error patterns.
 
 ## Analyze a specific log
 
 ```bash
 sfdt explain logs/deploy-2026-04.log
-sfdt explain --latest   # explicit "most recent"
+sfdt explain --latest   # newest deploy log, the same as no file
 ```
 
 <Callout type="info">
   The heuristic scan recognizes missing fields, unknown Apex symbols, undefined types, coverage
-  failures, and access errors — so `sfdt explain` is useful even with `features.ai: false`.
+  failures, access errors, deploy-order problems and failed tests — so `sfdt explain` is useful even with `features.ai: false`.
 </Callout>
 
 ## In the dashboard

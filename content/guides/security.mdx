@@ -76,6 +76,27 @@ it cannot recognize an arbitrary high-entropy string that carries no marker.
 Since 0.30.0 sfdt starts Claude without the project's own settings, hooks, `.mcp.json` and `CLAUDE.md`, so
 opening an AI feature in a cloned repository does not run that repository's hooks.
 
+## Repositories you did not write
+
+A repository can hold files that make a tool run code or give away data. Since 0.31.0 sfdt guards against
+these:
+
+- **Code Analyzer settings.** sfdt does not start Code Analyzer when the project's `code-analyzer.yml` has a
+  setting not known to be safe, and its ESLint rules load no packages from the project. See
+  [Code Analyzer configuration](/cli/commands/testing-quality#code-analyzer-configuration).
+- **Links.** sfdt does not write its logs, its files in `.sfdt` or the pages of `sfdt docs generate` through
+  a link, or into a linked folder that leads out of the project.
+- **`.npmrc`.** sfdt turns off the version check of `sf` (`SF_SKIP_NEW_VERSION_CHECK`) for every program it
+  starts, so that file cannot send environment variables to a server through it. `sf` commands you run
+  yourself still make the check, and `npx` reads the file too.
+- **Git.** sfdt sets `safe.bareRepository=explicit` for the programs it starts, so git does not take a folder
+  with the files of a bare repository for a repository (git 2.38 or later).
+- **Windows.** sfdt and the VS Code extension look for `sf`, `git` and other tools on `PATH` only, not in the
+  project folder.
+- **VS Code.** `sfdt.cliPath` is read from your user settings only (extension 0.9.0).
+
+If you trust a repository and need a refused setting, set `SFDT_ALLOW_UNSAFE_CONFIG=1` in your environment.
+
 Defense-in-depth details from recent releases include rejecting `..` in git refs (so a validated
 ref is safe to reuse as a path), sanitizing externally-derived values before logging
 (log-injection hardening), and redacting MCP tool-call arguments to keys + byte size.

@@ -94,6 +94,10 @@ commands pre-gather context for it. Prompt content is passed through `redactSens
 it's sent. The bounded auto-fix loop (`deploy --smart --ai-fix` with `SFDT_ALLOW_AI_WRITE=1`) is
 CLI-providers-only for this reason.
 
+Since 0.31.0 `sfdt explain`, `review`, `ai prompt`, `deploy --smart`, `quality --fix-plan`, `manifest` and the
+changelog step of `release` print the answer of the `http` provider, or the reason there is none. The API key
+and header values are removed from its error text.
+
 ### Gateway headers
 
 Some endpoints want an extra header beyond the API key — an org id, a routing tag, a proxy token.
@@ -128,7 +132,7 @@ overrides a literal of the same name.
 | `sfdt quality --fix-plan` | Prioritized, file-specific fix plan |
 | `sfdt manifest --ai-cleanup` | Missing-dependency detection |
 | `sfdt explain` | Deep log analysis (after the offline heuristic scan) |
-| `sfdt review` | Code review across five categories |
+| `sfdt review` | Code review across five categories, with an optional severity gate for CI |
 | `sfdt pr-description` | GitHub/Slack content generation |
 | `sfdt release` | Release-note generation |
 | `sfdt changelog generate` | Changelog entries from commits |

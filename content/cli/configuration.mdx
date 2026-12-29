@@ -107,6 +107,12 @@ value as `SFDT_API_VERSION`.
   `SFDT_ALLOW_UNSAFE_CONFIG=1` if you trust the project.
 </Callout>
 
+<Callout type="warning">
+  **A log folder that is a link — since 0.31.0.** When `logs` (or your `logDir`) is a link that leads out of
+  the project, sfdt no longer writes logs there, and `sfdt test`, `sfdt drift` and `sfdt rollback` stop with
+  an error before they start. Use a real folder. A link to a place inside the project still works.
+</Callout>
+
 ### Repo-supplied settings that need an opt-in
 
 `.sfdt/config.json` is meant to be committed — `sfdt init` recommends gitignoring only
@@ -132,6 +138,10 @@ export SFDT_ALLOW_UNSAFE_CONFIG=1
   purpose. Put the export in your shell profile or the CI job that needs it, never in the repo's
   own config.
 </Callout>
+
+Since 0.31.0 the same variable also lets Code Analyzer run with a `code-analyzer.yml` that has settings not
+known to be safe. See
+[Code Analyzer configuration](/cli/commands/testing-quality#code-analyzer-configuration).
 
 **Unaffected, no opt-in needed:** `ai.apiKeyEnv` and `ai.headersEnv` (inert once the destination is
 gone), a **loopback `ai.baseURL`** — so Ollama, LM Studio, llama.cpp and vLLM keep working — a
@@ -330,7 +340,8 @@ Settings for [Smart Deploy](/cli/smart-deploy) (`sfdt deploy --smart`).
       "impactingTypes": ["ApexClass", "ApexTrigger", "Flow"],
       "downgradeTestsOnNonProd": true,
       "useRelevantTests": false,
-      "assumeProd": false
+      "assumeProd": false,
+      "overwriteGuard": "warn"
     }
   }
 }
@@ -341,6 +352,10 @@ Salesforce's **Beta** `RunRelevantTests` in place of the `RunLocalTests` fallbac
 [Smart Deploy](/cli/smart-deploy). Production always runs `RunLocalTests` until Salesforce
 announces `RunRelevantTests` as generally available; since 0.29.0 a project at API 68 or later is
 no longer treated as if it were GA.
+
+`deployment.smart.overwriteGuard` (`"off"`, `"warn"` or `"block"`, default `"warn"`, since 0.31.0) says what
+to do when the org copy of a member changed since the last recorded sync. `--overwrite-guard` overrides it.
+See [Overwrite guard](/cli/smart-deploy#overwrite-guard).
 
 ### `ai.headers` / `ai.headersEnv`
 

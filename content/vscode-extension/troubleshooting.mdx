@@ -12,7 +12,7 @@ found, the workspace not being initialised, or no org being set.
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
-| "CLI not found" / commands fail immediately | `sfdt` isn't on `PATH` | Install [`@sfdt/cli`](/cli/installation), or set [`sfdt.cliPath`](/vscode-extension/settings) to the absolute binary path |
+| "CLI not found" / commands fail immediately | `sfdt` isn't on `PATH` | Install [`@sfdt/cli`](/cli/installation), or set [`sfdt.cliPath`](/vscode-extension/settings) to the absolute binary path in your user settings. Since 0.9.0 a value in workspace settings is ignored |
 | Sidebar shows `$(cloud)` / "not run yet" | No snapshots exist | Run **SFDT: Run Org Audit** and **SFDT: Run Org Monitor** (or Refresh) |
 | Commands target the wrong org | `sfdt.defaultOrg` empty or stale | Run **SFDT: Set Default Org**, or edit `sfdt.defaultOrg` |
 | Status bar shows `SFDT` with no org name | No default org configured | Set one via **SFDT: Set Default Org** |

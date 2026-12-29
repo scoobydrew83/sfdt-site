@@ -69,6 +69,8 @@ Cache behavior is set under `pullCache` in `.sfdt/config.json`:
 | `retrieveTimeoutSeconds` | Per-retrieve timeout |
 
 <Callout type="info">
-  The cache lives in `.sfdt/cache/`. It's safe to delete — the next `sfdt pull --full` rebuilds
-  it.
+  The cache lives in `.sfdt/cache/`. You can delete it — the next `sfdt pull --full` rebuilds
+  it. Since 0.31.0 it also holds the last recorded sync for the
+  [overwrite guard](/cli/smart-deploy#overwrite-guard) of `sfdt deploy --smart`; without it, members that
+  exist in the org are reported as unverified. A `cache` folder or database that is a link is refused.
 </Callout>

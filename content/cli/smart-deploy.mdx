@@ -29,7 +29,8 @@ sfdt deploy --smart --pr-comment                   # decorate the PR with the re
    no metadata type stops the run before any deploy; add it to `.forceignore` if it is not metadata
    (see [`sfdt manifest`](/cli/commands/metadata#sfdt-manifest)).
 2. **Overwrite protection** — members listed in `package-no-overwrite.xml` (configurable;
-   `*` wildcard supported) are removed from the deploy so they're never overwritten.
+   `*` wildcard supported) are removed from the deploy so they're never overwritten. The
+   [overwrite guard](#overwrite-guard) is a separate check, for changes made in the org.
 3. **Smart test selection**:
    - Production (or `--prod`/`assumeProd`) → `RunLocalTests`, never downgraded. The org itself is
      asked (`Organization.IsSandbox`): only a sandbox or scratch org is not production. A Developer
@@ -45,7 +46,9 @@ sfdt deploy --smart --pr-comment                   # decorate the PR with the re
      (default `false`) opts into Salesforce's beta `RunRelevantTests` instead of the `RunLocalTests`
      fallback. `RunRelevantTests` is used only on that opt-in; production always runs
      `RunLocalTests`, whatever the API version, until Salesforce announces it generally available.
-4. **Execute** — `sf project deploy validate` (with `--dry-run`) or `sf project deploy start`,
+4. **Overwrite guard** — compares the delta with the org and warns or stops when the org copy changed.
+   See [below](#overwrite-guard).
+5. **Execute** — `sf project deploy validate` (with `--dry-run`) or `sf project deploy start`,
    including `--post-destructive-changes` when needed. A `--dry-run` that needs no tests
    (`NoTestRun`) runs `sf project deploy start --dry-run --test-level NoTestRun`, since
    `sf project deploy validate` does not accept `NoTestRun`; the AI fix loop's re-check follows the
@@ -66,6 +69,7 @@ sfdt deploy --smart --pr-comment                   # decorate the PR with the re
 | `--smart` | Enable smart delta deploy |
 | `--delta-base <ref>` / `--delta-head <ref>` | Git refs to diff (defaults: config/`main` … `HEAD`) |
 | `--overwrite-manifest <path>` | Path to `package-no-overwrite.xml` (overrides config) |
+| `--overwrite-guard <mode>` | `off`, `warn` or `block`: what to do when the org copy of a member changed since the last recorded sync (overrides `deployment.smart.overwriteGuard`; default `warn`) |
 | `--prod` | Treat the target as production (never downgrade tests) |
 | `--dry-run` | Validate only (no changes applied) |
 | `--ai-deps` | Run AI dependency cleanup on the computed delta first |
@@ -75,6 +79,53 @@ sfdt deploy --smart --pr-comment                   # decorate the PR with the re
 | `--notify` | Dispatch `deploy-success` / `deploy-failure` through configured notification channels after the run (see below) |
 | `--agent` | Non-interactive mode (AI prompts never block on input) |
 | `--json` | Print the outcome as one JSON envelope on stdout: the delta, test level, production flag, validation job id, `notDeleted` and what `sf` reported |
+
+## Overwrite guard
+
+New in 0.31.0. A delta deploy can silently replace a change an admin made in the org. Salesforce's own
+conflict detection needs source tracking, which production orgs do not have. So before it deploys,
+`sfdt deploy --smart` asks the target org who last changed each changed or deleted member, and when, and
+compares that with the last sync it recorded for that org.
+
+| Mode | What happens |
+|---|---|
+| `warn` (default) | Lists the changed and unverified members, then deploys |
+| `block` | Stops before the deploy when a member is changed or unverified. Nothing is deployed and the exit code is `1` |
+| `off` | No check, no calls to the org for it, and nothing is recorded |
+
+Set it with `--overwrite-guard <mode>` or `deployment.smart.overwriteGuard`.
+
+| Result | Meaning |
+|---|---|
+| Changed | The org copy has another date or user than the recorded sync, or the org no longer lists a member that was synced before |
+| Unverified | The guard cannot tell: no recorded sync, no date from the org, a listing that failed, took longer than 120 seconds or is not known to be complete, or source it cannot read |
+| Not in the org | A complete listing does not have the member and there is no recorded sync, so it deploys as new |
+
+The fields and other children an object takes along, and each label of a labels file, are compared too.
+Files that `.forceignore` leaves out are not. Always unverified: the deletion of an object, and types such as
+`Workflow` and `Bot`, whose own members are not compared.
+
+**The recorded sync** is kept per org in `.sfdt/cache/<org>.db`. Two commands write it:
+
+- a successful smart deploy with the guard on `warn` or `block`, for the members it deployed;
+- [`sfdt pull`](/cli/commands/metadata#sfdt-pull), for the members it retrieved. With `--metadata` or
+  `--manifest` it records nothing. Fields and other children are recorded only when their types are in
+  `pull-config.json`.
+
+After a deploy with the guard `off`, the next guarded deploy reports your own deploy as a change in the org,
+or as unverified when there was no record.
+
+A `--dry-run` reports but is never stopped, and it records nothing. The guard makes one read-only
+`sf org list metadata` call per type (per folder for reports, dashboards, documents and email templates),
+and the same calls again after the deploy. It compares once, right before the deploy, so a change made in
+the org while the deploy runs is not seen. With `--json`, the members are listed on stderr, not in the
+envelope.
+
+<Callout type="warning">
+  **Think twice before you use `block` in CI.** A fresh checkout has no recorded sync, so every member that
+  already exists in the org is unverified and `block` stops the deploy. Where a record is kept, run once with
+  `warn` first. After a sandbox refresh, expect changed members until the next pull or guarded deploy.
+</Callout>
 
 ## Quick deploy after a validation
 
@@ -117,7 +168,8 @@ reads the saved advisories too.
       "impactingTypes": ["ApexClass", "ApexTrigger", "Flow"],
       "downgradeTestsOnNonProd": true,
       "useRelevantTests": false,
-      "assumeProd": false
+      "assumeProd": false,
+      "overwriteGuard": "warn"
     }
   }
 }

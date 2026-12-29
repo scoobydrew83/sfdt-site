@@ -167,6 +167,10 @@ sfdt skills export --json
 | `--out <dir>` | Output directory for `--target pack` (default `./sfdt-skills-pack`) |
 | `--json` | Structured output |
 
+Since 0.31.0 the export stops with an error when `AGENTS.md` or another file it writes is a link that leads
+out of the project. Links inside the project work as before, and a folder you name with `--out` can be a
+link.
+
 <Callout type="info">
   `--target pack` emits a root `manifest.json` plus a copy of every skill folder, mirroring the
   [vercel-labs/skills](https://github.com/vercel-labs/skills) schema — so coding agents can install
