@@ -37,8 +37,8 @@ sfdt ui --no-open         # start without opening the browser
 
 ## `sfdt extension`
 
-Shows the telemetry snapshot of the Chrome extension, and finds and removes the deprecated native
-messaging host. See [The Bridge](/guides/the-bridge) and the
+Shows the telemetry snapshot of the Chrome extension, and finds and removes the native
+messaging host of an older sfdt. See [The Bridge](/guides/the-bridge) and the
 [Chrome Extension](/chrome-extension/bridge) docs.
 
 ```bash
@@ -52,12 +52,10 @@ sfdt extension uninstall-host
 | `stats` | `--limit <n>` (default `10`), `--json` |
 | `status` | `--json` |
 | `uninstall-host` | `--browser <chrome\|edge\|brave\|chromium\|vivaldi\|all>` (default `all`), `--json` |
-| `install-host` (**deprecated**) | `--extension-id <id>` (required, 32 lowercase a–p chars), `--browser <name>` (default `chrome`), `--project-root <path>`, `--json` |
 
 <Callout type="warning">
-  **The native messaging host is deprecated (since 0.30.0)** and will be removed in a future release,
-  together with `install-host`. `sfdt ui` is the supported connection. The published extension cannot
-  use an installed host, because it does not request Chrome's `nativeMessaging` permission.
+  **The native messaging host and `install-host` were removed in 0.32.0.** `sfdt ui` is the connection.
+  `status` and `uninstall-host` stay, to find and remove a host that an older version installed.
 </Callout>
 
 ---
@@ -101,7 +99,7 @@ End-to-end local diagnostic. Two check groups run by default:
   five-second budget and report a timeout as a warning, so doctor no longer hangs on a slow CLI.
   All of these are warnings; none fails the command.
 - **Extension stack** — bridge reachable, kill-switch readable, telemetry snapshot present. It
-  also warns when the deprecated native messaging host is still installed.
+  also warns when the native messaging host of an older sfdt is still installed.
 
 With no flag, both groups run. Exits non-zero if any check fails (org connectivity never
 fails) — wire it into CI.

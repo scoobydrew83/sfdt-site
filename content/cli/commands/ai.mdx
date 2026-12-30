@@ -38,9 +38,10 @@ sfdt explain --latest                 # the same as no file
 
 **Without a file.** Since 0.31.0 `sfdt explain` reads the newest deploy log at the top of the log directory
 (`deploy*.log`, `deploy*.txt` or `deploy*.json`) or deploy-history entry (`logs/deploy-results/*.json`, saved
-by a successful `sfdt deploy`). It no longer takes a test or quality log because that is newer. When there is
-none it says so and exits `1`. For a deploy that failed in your terminal, pipe the report in as in the first
-example.
+by `sfdt deploy` without `--smart`). It no longer takes a test or quality log because that is newer. When there is
+none it says so and exits `1`. Since 0.32.0 the entry holds what `sf` printed, also when the deploy failed or you
+stopped it with Ctrl-C. A validation and `sfdt deploy --smart` write no entry: pipe their result in as in the
+first example.
 
 **Structured results.** Given the output of `sf project deploy start|validate|report|resume|quick --json`,
 `sfdt explain` reads the component failures, test failures, coverage warnings and notifications from it,

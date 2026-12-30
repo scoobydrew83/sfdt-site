@@ -368,6 +368,9 @@ Each `--type` reads what the matching command saved: `logs/monitor-latest.json` 
 `logs/coverage-latest.json` (`sfdt coverage`) and `logs/quality-gate-latest.json`
 (`sfdt quality --gate`).
 
+Since 0.32.0 a saved result that is committed to git is refused, because a branch could have written it. Keep
+the `logs` folder in `.gitignore`, and take results git already has out with `git rm --cached`.
+
 **One sticky comment per type.** A `--type` comment carries a hidden marker, and the next run
 updates that comment instead of adding a new one. `--body` and `--file` add a new comment unless you
 pass `--sticky-key <key>`; `--no-sticky` restores one new comment per run. Only a comment written by

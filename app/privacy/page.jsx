@@ -241,7 +241,7 @@ export default function Privacy() {
           </li>
         </ul>
 
-        <h3>The local CLI bridge and native host</h3>
+        <h3>The local CLI bridge</h3>
         <p>
           Some features (Flow Deploy, Rollback, Org Compare, Drift Check, Metadata Scan, Quality
           Results, the deeper Org Health checks, and the AI runs) work by asking the{" "}
@@ -249,11 +249,10 @@ export default function Privacy() {
           inactive until you start it yourself with <span className="mono">sfdt ui</span>. Requests
           then go to <span className="mono">http://127.0.0.1:7654</span> — a loopback address,
           meaning the traffic never leaves your machine — authenticated with a bearer token stored
-          in your home directory. The optional native messaging host (
-          <span className="mono">com.sfdt.host</span>, installed only if you run{" "}
-          <span className="mono">sfdt extension install-host</span>) is a read-only fallback over
-          stdio to a process on the same machine, and its manifest permits only this
-          extension&rsquo;s id to talk to it.
+          in your home directory. CLI versions before 0.32.0 could also install an optional native
+          messaging host (<span className="mono">com.sfdt.host</span>), a read-only fallback over
+          stdio to a process on the same machine. Current versions do not include it;{" "}
+          <span className="mono">sfdt extension uninstall-host</span> removes one you installed.
         </p>
         <p>
           The disabled-feature list the extension caches (its &ldquo;kill switch&rdquo;) is read by

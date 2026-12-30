@@ -705,13 +705,13 @@ changes, an upgrade order across component types, and verification steps (includ
 `sfdt quality --api67` when the path crosses v67).
 
 ```bash
-sfdt versions --advise                       # advise toward the org max (or registry max offline)
+sfdt versions --advise                       # toward the org max (offline: the newest generally available version)
 sfdt versions --advise --target 67           # explicit target version
 sfdt versions --advise --type apex           # only Apex classes/triggers
 ```
 
 The advice is **grounded by a curated per-version registry** shipped with the CLI: the AI may
-cite version facts only from the registry, and answers *"unknown — not in registry"* for
+cite version facts only from the registry (since 0.32.0 it includes Spring '27, API 69.0, as a preview), and answers *"unknown — not in registry"* for
 anything it lacks — it never states version facts from model memory. The advisory is strictly
 read-only: CLI providers may read component source to ground their analysis (which is how the
 advice can cite your actual files and lines), but nothing is ever written or auto-fixed. The

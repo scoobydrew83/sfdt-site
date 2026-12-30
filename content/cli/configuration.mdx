@@ -214,7 +214,7 @@ See [AI Providers](/cli/ai-providers) for full setup.
 | Key | Type | Default | Description |
 |---|---|---|---|
 | `pullCache.enabled` | boolean | `true` | Enable the SQLite-backed incremental pull cache |
-| `pullCache.parallelism` | number | `5` | Concurrent retrieval threads |
+| `pullCache.parallelism` | number | `5` | Batches retrieved side by side, only when the org has no source tracking; otherwise one at a time |
 | `pullCache.batchSize` | number | `100` | Components per retrieve batch |
 | `pullCache.retrieveTimeoutSeconds` | number | `360` | Retrieve timeout |
 

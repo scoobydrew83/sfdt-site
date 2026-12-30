@@ -156,6 +156,30 @@ Since 0.31.0:
 - **The gate fails when `code-analyzer.yml` has a setting not known to be safe,** because the scan does not
   run. See [Code Analyzer configuration](#code-analyzer-configuration).
 
+Since 0.32.0 the gate also fails when a branch changes what is scanned or deployed. Review the change, then
+pass the flag:
+
+| Changed on the branch | Why it matters | Flag after a review |
+|---|---|---|
+| `replacements` in `sfdx-project.json` or `.sf/config.json`, or a file an entry puts in place | `sf` applies them at deploy time, so other code can be deployed than was scanned | `--allow-replacements` |
+| `registryCustomizations` in `sfdx-project.json` | `sf` can deploy a file with any suffix as Apex, which Code Analyzer does not read as Apex | `--allow-registry-customizations` |
+| `code-analyzer.yml` (or `.yaml`), or the ESLint ignore file it names, also when deleted | `ignores`, `rules` and `suppressions` can keep the branch's own files out of the scan | `--allow-analyzer-config` |
+
+These have no flag:
+
+- **A changed file with `*`, `?` or a backslash in its path,** and two changed paths that differ only in letter
+  case: Code Analyzer would scan another file, or only one of them. Rename them.
+- **The project folder under two names in git** that the disk opens as one folder, such as `app` and `App` on a
+  Mac. Use one name.
+
+The summary says when the baseline changed since the base, because violations in it do not count as new.
+
+**Which base.** Without `--base`, sfdt takes `defaultBranch` from `.sfdt/config.json` on the default branch of
+`origin`, or that branch itself; the config of the branch being checked does not count. Where the default branch
+of `origin` is not known, as in some CI checkouts, pass `--base` or run `git remote set-head origin --auto`
+first. `--base` means a remote branch first, then a local branch or a tag. When those two have the same name and
+differ, the gate stops: write `refs/heads/<name>` or `refs/tags/<name>`.
+
 ```bash
 sfdt quality --gate --update-baseline            # write the baseline (a full scan when --base is not given)
 sfdt quality --gate --base origin/main           # fail on new violations in the changed files
@@ -164,10 +188,13 @@ sfdt quality --gate --severity-threshold 2 --pr-comment
 
 | Option | Description |
 |---|---|
-| `--base <ref>` | Base git ref for the changed files (default `origin/<defaultBranch>`) |
+| `--base <ref>` | Base git ref for the changed files (default: the default branch of `origin`, see above) |
 | `--baseline <file>` | Baseline file inside the project (default `.sfdt/quality-baseline.json`) |
 | `--update-baseline` | Write the current violations to the baseline (a full scan when `--base` is not given); the summary says the baseline was updated rather than "passed" |
 | `--severity-threshold <n>` | Fail on new violations of this severity or worse, `1` (Critical) to `5` (Info) (default `3`, Moderate) |
+| `--allow-replacements` | Pass although `replacements` changed since the base |
+| `--allow-registry-customizations` | Pass although `registryCustomizations` changed since the base |
+| `--allow-analyzer-config` | Pass although the Code Analyzer config or its ESLint ignore file changed since the base |
 | `--pr-comment` | Post the summary as one PR comment, updated per run (GitHub, GitLab, Azure DevOps, Bitbucket) |
 | `--json` | Structured output |
 

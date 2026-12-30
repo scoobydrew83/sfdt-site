@@ -38,9 +38,8 @@ Run `sfdt ui` in any SFDT-initialized project. It binds an Express server to `12
 authenticates with a bearer token.
 
 <Callout type="warning">
-  **The native messaging host is deprecated (since 0.30.0)** and will be removed in a future release.
-  The published extension cannot use it, because it does not request Chrome's `nativeMessaging`
-  permission. If you installed a host, remove it with `sfdt extension uninstall-host`.
+  **The native messaging host was removed in 0.32.0.** If an older version installed one, remove it with
+  `sfdt extension uninstall-host`.
 </Callout>
 
 ## Pairing the Chrome extension

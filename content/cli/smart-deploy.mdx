@@ -27,7 +27,9 @@ sfdt deploy --smart --pr-comment                   # decorate the PR with the re
    `sfdt manifest`. Every package directory of `sfdx-project.json` is compared, not only the default
    one. Additive and destructive changes are separated automatically. A changed file with
    no metadata type stops the run before any deploy; add it to `.forceignore` if it is not metadata
-   (see [`sfdt manifest`](/cli/commands/metadata#sfdt-manifest)).
+   (see [`sfdt manifest`](/cli/commands/metadata#sfdt-manifest)). Since 0.32.0 the run also stops when git has
+   the project folder or a package directory under another name that the disk opens as the same folder, such as
+   `Force-App` and `force-app` on a Mac. Use one name in git, on disk and in `sfdx-project.json`.
 2. **Overwrite protection** — members listed in `package-no-overwrite.xml` (configurable;
    `*` wildcard supported) are removed from the deploy so they're never overwritten. The
    [overwrite guard](#overwrite-guard) is a separate check, for changes made in the org.

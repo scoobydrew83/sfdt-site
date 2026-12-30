@@ -64,9 +64,18 @@ Cache behavior is set under `pullCache` in `.sfdt/config.json`:
 | Key | Effect |
 |---|---|
 | `enabled` | Turn the delta cache on/off |
-| `parallelism` | Concurrent retrieval threads |
+| `parallelism` | Batches retrieved side by side (default `5`), only when the org has no source tracking; otherwise one at a time |
 | `batchSize` | Components per retrieve batch |
 | `retrieveTimeoutSeconds` | Per-retrieve timeout |
+
+<Callout type="warning">
+  **Source-tracked orgs.** Against a scratch org or a sandbox with source tracking, batches run one at a time
+  since 0.32.0. Side by side they could damage the project's source tracking files, after which every retrieve
+  fails with `Invalid checksum in GitIndex buffer` or `Index file is empty`. For the same reason, do not run two
+  pulls in one project at once. To repair the files, note your local changes that are not deployed yet, delete
+  `.sf/orgs/<org id>/localSourceTracking` in the project and run
+  `sf project reset tracking --no-prompt --target-org <org>`.
+</Callout>
 
 <Callout type="info">
   The cache lives in `.sfdt/cache/`. You can delete it — the next `sfdt pull --full` rebuilds

@@ -15,7 +15,7 @@ productivity features for admins and developers. It works completely standalone;
 local **bridge** to the [`@sfdt/cli`](/cli) unlocks deploy, rollback, quality scoring, and
 AI-powered analysis directly from the canvas.
 
-- **Current version:** `0.19.0`
+- **Current version:** `0.20.0`
 - **Features:** <SurfaceCount surface="chrome" metric="registeredFeatures" />, all opt-in
 - **Status:** [available on the Chrome Web Store](https://chromewebstore.google.com/detail/sfdt-sf-helper/lpomjnfcgpelnkobojinbfjbbmpceaan)
 - **License:** Apache-2.0
@@ -34,17 +34,16 @@ appears. A handful of features call your local sfdt CLI through the bridge:
 | Mode | What you get | Requires |
 | --- | --- | --- |
 | **Standalone** | <SurfaceCount surface="chrome" metric="standalone" /> of the <SurfaceCount surface="chrome" metric="registeredFeatures" /> features: SOQL/REST/SOAP runners, org limits, Flow analysis, search, schema export, Apex execution, Apex test runner, and more | Nothing — just install |
-| **Bridge-enabled** | Adds CLI-backed tools — `flow-deploy`, `flow-version-manager`, `ai-assistant`, `org-health`, and the bridge tool set (drift check, metadata scan, org compare) | `sfdt ui` running, or the native host installed |
+| **Bridge-enabled** | Adds CLI-backed tools — `flow-deploy`, `flow-version-manager`, `ai-assistant`, `org-health`, and the bridge tool set (drift check, metadata scan, org compare) | `sfdt ui` running |
 
 ## Where it fits
 
-The extension is one of four workspaces in the [`sfdt` monorepo](https://github.com/scoobydrew83/sfdt):
+The extension is one of the workspaces in the [`sfdt` monorepo](https://github.com/scoobydrew83/sfdt):
 
 | Workspace | Role |
 | --- | --- |
 | [`@sfdt/cli`](/cli) | The npm CLI that owns deployment, testing, and release management |
 | `@sfdt/extension` | **This package** — the Chrome extension |
-| `@sfdt/host` | A native-messaging host, deprecated since 0.30.0; use `sfdt ui` |
 | `@sfdt/flow-core` | Shared TypeScript library (Flow rules engine + scoring) used by the extension and the CLI |
 
 ## Next steps
