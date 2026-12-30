@@ -44,8 +44,13 @@ Default metadata set: `CustomField`, `ValidationRule`, `Layout`, `CustomLabel`, 
 `QuickAction`, `FlexiPage`, `CustomApplication`, `CompactLayout`.
 
 The run fails when no metadata type of the source org could be listed, when nothing could be retrieved,
-when a changed file has no metadata type, and when the deploy or validation fails. When only a part
-could be retrieved, it goes on with that part and warns.
+when a changed file has no metadata type, and when the deploy or validation fails. Since 0.32.0 it also fails
+when a batch of the retrieve failed, before the commit and the deploy; what was retrieved stays in the project,
+uncommitted. When only some types could be listed, or the Salesforce CLI does not know a type, it goes on with
+the rest and warns.
+
+It refuses to start when a package directory has uncommitted changes, also with `--no-commit`, because the
+retrieve could overwrite them. Commit or stash them first.
 
 The deploy step uses the [Smart Deploy](/cli/smart-deploy) engine, so overwrite protection and
 smart test selection apply. So does the [overwrite guard](/cli/smart-deploy#overwrite-guard), against
@@ -93,6 +98,9 @@ sfdt pr comment --file notes.md --pr 42
 | `--sticky-key <key>` | Keep one comment for this key and update it on the next run (default for `--type`: the type) |
 | `--no-sticky` | Always add a new comment |
 | `--json` | Machine-readable result |
+
+Since 0.32.0 `--type` does not post a saved result that is committed to git, because a branch could have written
+it. Keep the `logs` folder in `.gitignore`.
 
 `sfdt deploy --smart --pr-comment` automatically decorates the PR with the delta summary and
 deploy outcome, as one sticky comment.

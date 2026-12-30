@@ -39,7 +39,10 @@ sfdt doctor --extension --json
 | Extension says "Bridge not running" | Start `sfdt ui` in a SFDT-initialized project, then pair the token. |
 | "Bridge returned major version mismatch" | The extension and CLI bridge contracts differ at the major version — update both to compatible versions. |
 | A feature is silently disabled | Check the [kill switch](/chrome-extension/kill-switch): `sfdt feature-flags list`. |
-| Extension does not connect without `sfdt ui` | The native host is deprecated and the published extension cannot use it. Run `sfdt ui`. |
+| Extension does not connect without `sfdt ui` | `sfdt ui` is the only connection. Run it in your Salesforce project. |
+| `sfdt quality --gate` says the default branch of `origin` is not known | Pass `--base`, or run `git remote set-head origin --auto` first. |
+| Every retrieve fails with `Invalid checksum in GitIndex buffer` or `Index file is empty` | The project's source tracking files are damaged. See [Source-tracked orgs](/cli/workflows/incremental-pull). |
+| `sfdt pr comment` says a result comes from git | Take it out with `git rm --cached` and add `logs` to `.gitignore`. |
 | `ORG_MISMATCH` / `ORG_UNVERIFIED` on a deploy, rollback or flow activation | The org open in the browser is not the one the CLI would change, or it could not be checked. Open the right org, or change `defaultOrg` in the project. |
 | Token rejected | Re-copy `~/.sfdt/bridge-token` into options and **Test connection**. |
 

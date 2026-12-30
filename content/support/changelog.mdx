@@ -17,6 +17,57 @@ repository; this page summarizes recent highlights.
   [Extension `CHANGELOG.md`](https://github.com/scoobydrew83/sfdt/blob/main/extension/CHANGELOG.md)
 </Callout>
 
+## `@sfdt/cli` — 0.32.0
+
+Closes several ways for a branch to pass `sfdt quality --gate` with code that was not scanned. **Upgrade if the
+gate protects a branch.** Before you upgrade:
+
+- **The gate fails when a branch changes what is scanned or deployed:** `replacements` or
+  `registryCustomizations` in `sfdx-project.json`, or the Code Analyzer config. Review the change, then pass the
+  new flag for it. See [Delta quality gate](/cli/commands/testing-quality#delta-quality-gate).
+- **Without `--base`, the gate needs to know the default branch of `origin`.** Some CI checkouts do not: pass
+  `--base` there.
+- **`sfdt pr comment --type` refuses a result that is committed to git.** Keep `logs` in `.gitignore`.
+- **A smart deploy stops when git and `sfdx-project.json` spell a package folder differently** and the disk opens
+  both as one, such as `SRC` and `src` on a Mac. Before, its changes could be left out without a message.
+- **`sfdt pull` exits `1` when a batch failed,** and [`sfdt retrofit`](/cli/retrofit) stops before it commits.
+  `retrofit --no-commit` refuses to run on uncommitted changes.
+- **Removed:** the native messaging host with `sfdt extension install-host` (use `sfdt ui`), and the `sf-lwc` and
+  `sf-apex-review` [skills](/cli/skills) (use Salesforce's own).
+
+Security:
+
+- **Files can no longer be hidden from the gate** by a comma or wildcard in the name, a second file that differs
+  in letter case, or, on a Mac, another spelling of a folder.
+- **A tag, or a branch's own config, can no longer change what the gate compares with.**
+- **A file name can no longer add entries to `package.xml` or `destructiveChanges.xml`.**
+- **PR comments show text from the branch as code,** so it cannot add links or mentions.
+- **With the [`openai` provider](/cli/ai-providers), a project's own Codex settings are not loaded.**
+- **`sfdt docs generate` writes names into `mkdocs.yml` as text.**
+
+New and fixed:
+
+- **`sfdt deploy` saves its output also after a failure or Ctrl-C,** so
+  [`sfdt explain`](/cli/commands/ai#sfdt-explain) can read it.
+- **`sfdt pull` and `sfdt retrofit` no longer damage source tracking files** or drop parts of a shared file, such
+  as a workflow. See [Incremental Pull](/cli/workflows/incremental-pull).
+- **The `openai` provider works without a terminal,** as in the dashboard and in CI.
+- **Spring '27 (API 69.0)** is in the
+  [`sfdt versions --advise`](/cli/commands/org-health#--advise--registry-grounded-ai-upgrade-advice) registry.
+
+## `@sfdt/extension` (Chrome) — 0.20.0
+
+Works with `@sfdt/cli` 0.27.0 or later; deploy, rollback, activate and deactivate need 0.30.0 or later.
+
+- **The Apex Test Runner stays.** The plan to remove it in favour of Salesforce's Web Console is dropped.
+- **Code Coverage says how to get data** when there is none yet.
+- **Removed:** the native messaging host as a connection. `sfdt ui` is the only one.
+
+## `sfdt.sfdt-devtools` (VS Code) — 0.9.1
+
+Made for `@sfdt/cli` 0.32.0. New wording in the Browser Extension group, because the CLI no longer includes the
+native messaging host.
+
 ## `@sfdt/cli` — 0.31.0
 
 Adds an overwrite guard to smart deploys, makes `sfdt review` usable as a CI gate, and stops a repository you

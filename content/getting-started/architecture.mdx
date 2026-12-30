@@ -7,17 +7,18 @@ import { Callout, FileTree } from 'nextra/components'
 
 # Architecture
 
-SFDT is one monorepo with four workspaces and a deliberately simple boundary between them: the
+SFDT is one monorepo with five workspaces and a deliberately simple boundary between them: the
 **CLI owns all privileged work**, and everything else is a client that either runs standalone
 or delegates to the CLI over a local, token-protected **bridge**.
 
-## The four workspaces
+## The workspaces
 
 | Workspace | Runtime | Responsibility |
 |---|---|---|
 | `@sfdt/cli` | Node.js + Bash | All Salesforce DevOps: deploy, test, quality, release, org health, AI, the web dashboard, the MCP server. |
 | `@sfdt/extension` | Chrome MV3 (WXT) | In-page productivity for Flow Builder & Setup. Calls the CLI over the bridge for deploy/rollback/quality/AI. |
-| `@sfdt/host` | Node.js | A native-messaging host. **Deprecated since 0.30.0**; the published extension cannot use it. |
+| `sfdt-devtools` | VS Code | A command center backed by the CLI: Org Health sidebar, command palette, CodeLens. |
+| `@sfdt/plugin` | Node.js | Salesforce CLI plugin: every command as `sf sfdt <command>`. |
 | `@sfdt/flow-core` | TypeScript | Shared library: Flow normalization, the rules engine, scoring, and the **versioned bridge contract**. |
 
 ## Inside the CLI
@@ -58,8 +59,7 @@ Chrome / VS Code extension
 ```
 
 It requires `sfdt ui` to be running. The extension authenticates with the token in
-`~/.sfdt/bridge-token`. The older native-messaging transport (`@sfdt/host`) is deprecated since 0.30.0
-and will be removed in a future release.
+`~/.sfdt/bridge-token`. The older native messaging host was removed in 0.32.0.
 
 The bridge speaks a **versioned wire protocol** defined in
 `@sfdt/flow-core/bridge-contract.ts`. The extension warns on minor version mismatches and

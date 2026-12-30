@@ -95,6 +95,16 @@ these:
   project folder.
 - **VS Code.** `sfdt.cliPath` is read from your user settings only (extension 0.9.0).
 
+Since 0.32.0 also:
+
+- **Codex.** With the `openai` provider, the project's own `.codex` settings and MCP servers are not loaded.
+- **The quality gate.** A branch cannot choose its own base, and a change to what is scanned or deployed fails the
+  gate until you allow it. See [Delta quality gate](/cli/commands/testing-quality#delta-quality-gate).
+- **Saved results.** `sfdt pr comment` refuses a result that is committed to git, and shows text from the branch
+  as code, so it cannot add links or mentions.
+- **File names.** A name cannot add entries to `package.xml` or `destructiveChanges.xml`.
+- **Generated docs.** `sfdt docs generate` writes project names into `mkdocs.yml` as text.
+
 If you trust a repository and need a refused setting, set `SFDT_ALLOW_UNSAFE_CONFIG=1` in your environment.
 
 Defense-in-depth details from recent releases include rejecting `..` in git refs (so a validated

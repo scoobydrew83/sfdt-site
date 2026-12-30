@@ -104,7 +104,7 @@ sfdt pull             # incremental — only changed components
 sfdt pull --full      # force a full retrieve and rebuild the cache
 sfdt pull --status    # show cache status (last pull time, component counts)
 sfdt pull --dry-run   # preview without writing
-sfdt pull --metadata ApexClass:MyClass --org uat   # exactly this metadata, from this org
+sfdt pull --metadata ApexClass:MyClass --org uat   # only this metadata, from this org
 ```
 
 | Option | Description |
@@ -125,6 +125,10 @@ What gets pulled is defined in `.sfdt/pull-config.json`:
   "targetDir": "force-app/main/default"
 }
 ```
+
+Since 0.32.0 `sfdt pull` exits `1` when a batch failed. It retrieves a workflow, sharing rules, matching rules or
+a similar shared file whole, even when only one part changed, so the other parts stay in the file. With
+`--manifest`, list the parent (for example `Workflow:Account`) yourself.
 
 Cache behavior is tuned via `pullCache` in config (`enabled`, `parallelism`, `batchSize`). See
 [Incremental Pull](/cli/workflows/incremental-pull).
@@ -360,10 +364,9 @@ The default metadata set covers what admins typically change in an org directly:
 `CustomApplication`, `CompactLayout`. Override it with `--metadata`.
 
 <Callout type="warning">
-  When it will auto-commit, `retrofit` **refuses to start on a dirty source tree** — the retrieve
-  overwrites files in place, so pre-existing uncommitted work would be silently bundled into the
-  retrofit commit. Commit or stash first, or pass `--no-commit` to review and commit the result
-  yourself. Only the configured package directories are ever staged (never `git add -A`).
+  `retrofit` **refuses to start on a dirty source tree**, since 0.32.0 also with `--no-commit`: the retrieve
+  overwrites files in place, so uncommitted work would be lost or bundled into the retrofit commit. Commit or
+  stash first. It also stops when git cannot answer, for example outside a git repository. Only the configured package directories are ever staged (never `git add -A`).
 </Callout>
 
 The deploy step reuses the [Smart Deploy](/cli/smart-deploy) engine, so overwrite protection, the

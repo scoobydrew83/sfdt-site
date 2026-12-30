@@ -1,11 +1,11 @@
 ---
 title: Agent Skills
-description: Ten bundled agent skills that teach AI coding assistants Salesforce DX workflows — install them into Claude Code, Cursor, Codex, or Windsurf with one command.
+description: Eight bundled agent skills that teach AI coding assistants Salesforce DX workflows — install them into Claude Code, Cursor, Codex, or Windsurf with one command.
 ---
 
 # Agent Skills
 
-`@sfdt/cli` ships an **agent skills pack** — ten curated instruction sets that
+`@sfdt/cli` ships an **agent skills pack** — eight curated instruction sets that
 teach AI coding assistants (Claude Code, Cursor, Codex, Windsurf) how to work
 on Salesforce DX projects: reviewing Apex and Flows, deploying safely, writing
 tests, running static analysis, and driving the sfdt CLI itself.
@@ -55,7 +55,6 @@ link.
 | Skill | What it teaches |
 |-------|-----------------|
 | `sfdt-cli` | Using **and extending** the sfdt CLI — all commands, config system, `SFDT_` env vars, development guide |
-| `sf-apex-review` | **Deprecated**, use Salesforce's `platform-apex-generate` skill. Production-grade Apex review: SOQL/DML in loops, CRUD/FLS, bulkification, batch idempotency, severity-tiered output with a deploy verdict |
 | `sf-flow-review` | Flow metadata review: fault paths, bulk safety, hardcoded IDs, auto-layout, Flow-vs-Apex decisions |
 | `sf-test` | Apex testing: running tests, coverage analysis, test-class standards, coverage-gap hunting, TestDataFactory pattern |
 | `sf-deploy` | `sf project deploy` workflows: validate + quick deploy, destructive changes, test levels, troubleshooting. Confirms before destructive changes or rollback against production |
@@ -63,10 +62,10 @@ link.
 | `sf-pmd-scan` | Salesforce Code Analyzer v5: scans, custom PMD rulesets, CI quality gates |
 | `sf-org-audit` | Whole-project health audit with a structured remediation report |
 | `sf-scratch-org` | Scratch org lifecycle: create, push/pull, conflicts, users, limits |
-| `sf-lwc` | **Deprecated**, use Salesforce's `experience-lwc-generate` skill. Lightning Web Components: wire adapters, events, SLDS, template rules, anti-patterns |
 
-`sf-apex-review` and `sf-lwc` still ship and will be removed in a future release. Install Salesforce's
-own skills with `npx skills add forcedotcom/sf-skills`.
+`sf-apex-review` and `sf-lwc` were removed in 0.32.0. Use Salesforce's `platform-apex-generate` and
+`experience-lwc-generate` instead: `npx skills add forcedotcom/sf-skills`. An export does not delete folders an
+older one wrote; remove `sf-apex-review` and `sf-lwc` from `.claude/skills/` and `.agents/skills/` yourself.
 
 The Salesforce skills work in **any** SFDX project — they don't require sfdt
 to be configured, but they know to prefer sfdt's native commands (smart

@@ -50,13 +50,12 @@ sfdt ui          # starts http://localhost:7654 + the bridge
   permissions. Treat it like a password — it authorises commands against your orgs.
 </Callout>
 
-## Native messaging host (deprecated)
+## Remove an old native messaging host
 
 <a id="native-messaging-fallback"></a>
 
-`sfdt ui` on localhost is the supported connection. The native messaging host (`com.sfdt.host`) is
-deprecated since `@sfdt/cli` 0.30.0 and extension 0.19.0, and will be removed in a future release. The
-published extension cannot use it, because it does not request Chrome's `nativeMessaging` permission.
+`sfdt ui` on localhost is the only connection. Older versions of the CLI could also install a native messaging
+host (`com.sfdt.host`). It is gone since `@sfdt/cli` 0.32.0 and extension 0.20.0. To remove one you installed:
 
 ```bash
 sfdt extension status           # which browsers still have the host
@@ -90,7 +89,7 @@ Request kinds include `ping`, `version`, `deploy`, `rollback`, `quality`, `quali
 
 <Callout type="info">
   The `drift` kind (the Drift Check tool) returns components and a status only with `@sfdt/cli`
-  0.29.0 or later, where it was fixed. Extension 0.19.0 works with `@sfdt/cli` 0.27.0 or later, except
+  0.29.0 or later, where it was fixed. Extension 0.20.0 works with `@sfdt/cli` 0.27.0 or later, except
   for deploy, rollback, activate and deactivate, which need 0.30.0.
 </Callout>
 
@@ -100,6 +99,6 @@ Request kinds include `ping`, `version`, `deploy`, `rollback`, `quality`, `quali
 sfdt doctor --extension
 ```
 
-This checks the bridge, the kill-switch file, and the telemetry snapshot, and warns when the deprecated
+This checks the bridge, the kill-switch file, and the telemetry snapshot, and warns when an old
 native host is still installed. See
 [Troubleshooting](/chrome-extension/troubleshooting).
