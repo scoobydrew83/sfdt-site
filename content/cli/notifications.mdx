@@ -119,6 +119,16 @@ shared-secret header.
 Email uses `nodemailer`, an **optional dependency** that is lazy-loaded only when an email channel
 is configured.
 
+### Email addresses
+
+Since 0.32.1 sfdt uses `nodemailer` 11, which accepts only complete, valid addresses:
+
+- **Sender:** without `from`, sfdt uses the SMTP user as the sender. If that is not an email address (`apikey`, for
+  example), the notification fails with an error, so set `from`.
+- **Recipients:** when no address in `to` is valid, the notification fails. When only some are, the mail goes to
+  those, the others are skipped and sfdt does not report it. Check the list for extra text around an address:
+  `ops@example.com extra` is skipped.
+
 ## Events & severity routing
 
 - **Lifecycle events** — `deploy-success`, `deploy-failure`, `test-failure`, `release-created`,

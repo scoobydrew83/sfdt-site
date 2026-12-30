@@ -17,6 +17,16 @@ repository; this page summarizes recent highlights.
   [Extension `CHANGELOG.md`](https://github.com/scoobydrew83/sfdt/blob/main/extension/CHANGELOG.md)
 </Callout>
 
+## `@sfdt/cli` — 0.32.1
+
+Dependency updates. If you use email notifications, read the first point before you upgrade.
+
+- **[Email notifications](/cli/notifications#email-addresses) are stricter about addresses.** They fail with an
+  error when the sender is not a valid email address, or when no recipient is. If your SMTP user is not an email
+  address, set `from` on the channel.
+- **Updated:** `nodemailer` 11, `ignore` 7, `glob`, `ajv` and, in `@sfdt/plugin`, `@oclif/core`. The lockfile uses
+  versions of `minimatch` without GHSA-p9q2-3w37-w9wr.
+
 ## `@sfdt/cli` — 0.32.0
 
 Closes several ways for a branch to pass `sfdt quality --gate` with code that was not scanned. **Upgrade if the
