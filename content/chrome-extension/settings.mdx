@@ -42,6 +42,36 @@ Configure how the extension reaches the [sfdt CLI](/chrome-extension/bridge):
 
 Use **Test connection** after pasting a token to confirm the bridge is reachable.
 
+## Sign-in for orgs that refuse the browser session
+
+The extension works with the Salesforce session of your browser. An org with **API Access Control** can refuse
+that session, and every tool then fails with `INVALID_SESSION_ID` although you are logged in. Since 0.21.0 you can
+sign in to such an org through an External Client App. The browser session stays first; the sign-in is used only
+when Salesforce refuses it or the browser has none.
+
+Set it up once for each org. Steps 2 to 6 need an admin of the org.
+
+1. On the options page, find **Sign-in for orgs that refuse the browser session** and click **Copy** next to the
+   callback URL.
+2. In Salesforce Setup, open **External Client App Manager** and click **New External Client App**.
+3. Enter a name and a contact email. Leave **Distribution State** on **Local**.
+4. Open **API (Enable OAuth Settings)**, tick **Enable OAuth**, and paste the callback URL. Select the scope
+   **Manage user data via APIs (api)** and no other.
+5. Tick **Require Proof Key for Code Exchange (PKCE) extension for Supported Authorization Flows**. Untick
+   **Require secret for Web Server Flow**. Create the app.
+6. In the app, open **Settings** → **OAuth Settings** → **Consumer Key and Secret** and copy the **Consumer Key**.
+   The extension never asks for the secret.
+7. On the options page, enter the My Domain host of the org, for example `mycompany.my.salesforce.com`, paste the
+   consumer key, click **Add app**, then **Sign in**.
+
+A new app can take up to 30 minutes before Salesforce accepts a sign-in. In an org with API Access Control the
+admin also has to allow the app for its users.
+
+<Callout type="info">
+  Closing the browser ends the sign-in: click **Sign in** again. It is not offered for orgs behind Microsoft
+  Defender for Cloud Apps (`.mcas.ms`). What is stored is on [Privacy](/chrome-extension/privacy#the-optional-sign-in).
+</Callout>
+
 ## Per-feature settings (examples)
 
 Features that declare a settings schema render their own controls. A few examples:
@@ -71,7 +101,7 @@ themes meet WCAG AA text contrast.
 
 **Default tool surface** (`settings.defaultSurface`, default `modal`) — when set to `panel`, tools
 prefer the docked Chrome **side panel** over the classic centred modal, and the toolbar popup
-promotes **Open side panel** as its primary action. Chrome only; Firefox uses its native sidebar.
+promotes **Open side panel** as its primary action.
 
 ## Custom shortcuts
 
@@ -96,9 +126,10 @@ snapshot to `<project>/.sfdt/telemetry-snapshot.json` so the CLI can render it w
 
 | Key | What it holds | When written |
 | --- | --- | --- |
-| `sfut.settings` | Per-feature toggles, AI provider preferences, bridge token | When you save the options page |
-| `sfut.killswitch.cache` | The most-recent server-disabled feature list | After every successful bridge ping |
-| `sfut.telemetry` | Opt-in local feature-use counters | Only when telemetry is enabled |
+| `sfdt.settings` | Per-feature toggles, AI provider preferences, bridge token | When you save the options page |
+| `sfdt.killswitch.cache` | The most-recent server-disabled feature list | After every successful bridge ping |
+| `sfdt.telemetry` | Opt-in local feature-use counters | Only when telemetry is enabled |
+| `sfdt.signInApps` | Host and consumer key of each sign-in app; no token and no secret | When you add or remove an app |
 
 <Callout type="info">
   Clear everything from `chrome://extensions` → SFDT for Salesforce → **Site data** → Remove all.

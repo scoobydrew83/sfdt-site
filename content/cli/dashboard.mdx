@@ -32,7 +32,7 @@ generated from the dashboard's own route registry, so it cannot drift from the a
 
 <GuiPageTable details={{
   dashboard: { shows: 'Summary stat cards: last test run, preflight, drift', source: 'preflight-latest.json, drift-latest.json, test-results/' },
-  drift: { shows: 'Filterable component table (All / Clean / Drift); run inline. Added, Modified and Deleted components count as drifted; a failed run says the check failed and drift is unknown, and Clean shows only after a check ran', source: 'drift-latest.json' },
+  drift: { shows: 'Filterable component table (All / Clean / Drift); run inline. Added, Modified and Deleted components count as drifted; a failed run says the check failed and drift is unknown, a check that could not compare everything is incomplete, and Clean shows only when everything was compared', source: 'drift-latest.json' },
   audit: { shows: 'Org health: audit trail, licenses, MFA, unused Apex, API versions; Run now (SSE)', source: 'audit-latest.json' },
   monitor: { shows: 'Limits, errors, health score, backup history; Run now (SSE)', source: 'monitor-latest.json' },
   tests: { shows: 'Apex test history with coverage bands; run tests inline', source: 'test-results/*.json' },
@@ -41,9 +41,9 @@ generated from the dashboard's own route registry, so it cannot drift from the a
   release: { shows: 'Manifest picker, changelog & release-note editing, deploy', source: 'manifest/release/, release-notes/, CHANGELOG.md' },
   'manifest-builder': { shows: 'Changeset-style builder: browse org or local metadata by type, tick components (or whole types → * wildcard), live XML preview, save additive or destructive manifests', source: '/api/manifest/discover-org, /api/manifest/discover, /api/manifest/render, /api/manifest/save' },
   retrofit: { shows: 'Cross-org retrofit: retrieve from a source org, commit, smart-deploy to a target (validate-only or execute)', source: '/api/retrofit' },
-  compare: { shows: 'Source-only / target-only / both; side-by-side XML diff; export package.xml', source: 'compare-latest.json' },
+  compare: { shows: 'Source-only / target-only / in both; tick Compare content to compare the files too; side-by-side XML diff; export package.xml', source: 'compare-latest.json' },
   scan: { shows: 'Full metadata inventory with search & filter', source: '/api/scan' },
-  preflight: { shows: 'Per-check pass/warn/fail; run preflight inline', source: 'preflight-latest.json' },
+  preflight: { shows: 'Per-check pass/warn/fail; run preflight inline. The dependency check lists what the manifest uses and does not contain', source: 'preflight-latest.json' },
   manifests: { shows: 'Generated package.xml artifacts — preview & download', source: 'manifest/release/*.xml' },
   quality: { shows: 'Code quality results from Salesforce Code Analyzer', source: 'quality-latest.json' },
   'agent-test': { shows: 'Agentforce agent-test runs (AiTestingDefinition or AiEvaluationDefinition) with pass/fail history', source: '/api/agent-test' },

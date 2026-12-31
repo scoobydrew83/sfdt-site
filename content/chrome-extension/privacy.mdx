@@ -19,13 +19,12 @@ its in-repo mirror.
 - **No analytics or usage tracking leaves your device by default.** (Optional, opt-in,
   local-only telemetry exists — see below.)
 - **No ads, no tracking pixels, no accounts, no PII.**
-- All network traffic goes only to: the Salesforce org you're already authenticated with, your
-  own `http://127.0.0.1:7654` when you start `sfdt ui`, and an optional local native-messaging
-  host you install yourself.
+- All network traffic goes only to: the Salesforce org you're already authenticated with, and your
+  own `http://127.0.0.1:7654` when you start `sfdt ui`.
 
 ## Manifest permissions
 
-These are the permissions the **built manifest** (`v0.20.0`) actually requests:
+These are the permissions the **built manifest** (`v0.21.0`) actually requests:
 
 | Permission | Why |
 | --- | --- |
@@ -33,7 +32,8 @@ These are the permissions the **built manifest** (`v0.20.0`) actually requests:
 | `clipboardWrite` | Copy reports (e.g. Flow Health Check) to your clipboard on demand |
 | `cookies` | Read `sid` session cookies to discover which Salesforce orgs you're logged in to |
 | `contextMenus` | Add the opt-in right-click **"Inspect this record"** item on your Salesforce pages — it only ever forwards a record Id to the inspector; it reads no cookies or session data |
-| `sidePanel` | Open the tools in a docked side panel (Chrome only) alongside the Salesforce page. On Firefox the same panel is a native `sidebar_action` sidebar, which needs no permission |
+| `sidePanel` | Open the tools in a docked side panel alongside the Salesforce page |
+| `identity` | Since 0.21.0, only for the optional [sign-in](/chrome-extension/settings#sign-in-for-orgs-that-refuse-the-browser-session): open the login page of your own Salesforce org and receive the answer. Not used until you add an app and click **Sign in**. It reads no Google account, email address or Chrome profile data |
 
 ### Host permissions
 
@@ -65,6 +65,20 @@ in memory-backed `chrome.storage.session`. That store is cleared automatically w
 closes, is never synced, and **never includes the raw session id** — only what's needed to know
 which org a tab belongs to. Content scripts on the page never see or store it.
 
+### The optional sign-in
+
+Some orgs refuse the browser session for API calls. For such an org you can
+[sign in through an app](/chrome-extension/settings#sign-in-for-orgs-that-refuse-the-browser-session) that an admin
+created there. It is off until you add an app. The access token:
+
+- is kept in memory-only `chrome.storage.session` and in the service worker. It is never written to disk, given to
+  a page or logged. Closing the browser removes it.
+- is sent only to the My Domain host of the org you signed in to.
+- comes without a refresh token, and no consumer secret is asked for.
+
+**Sign out**, **Remove** and saving another consumer key revoke the token at Salesforce and remove it from the
+browser. Of a session that Salesforce refused, only a SHA-256 hash is kept in memory, so it is not tried again.
+
 ## Data stored locally
 
 All state lives in `chrome.storage.local` in your Chrome profile; none of it is synced or
@@ -72,15 +86,16 @@ transmitted off your device.
 
 | Key | What it is |
 | --- | --- |
-| `sfut.settings` | Per-feature toggles, AI provider preferences, bridge token |
-| `sfut.killswitch.cache` | Most-recent server-disabled feature list from the bridge ping |
-| `sfut.telemetry` | Opt-in local feature-use counters |
+| `sfdt.settings` | Per-feature toggles, AI provider preferences, bridge token |
+| `sfdt.killswitch.cache` | Most-recent server-disabled feature list from the bridge ping |
+| `sfdt.telemetry` | Opt-in local feature-use counters |
+| `sfdt.signInApps` | Only with the optional sign-in: the My Domain host and consumer key of each app you added. No token and no secret |
 
 ## Telemetry (opt-in, local-only)
 
 Telemetry is **off unless you turn it on** in the options page. Even when enabled:
 
-- Counters are kept in `chrome.storage.local` under `sfut.telemetry`.
+- Counters are kept in `chrome.storage.local` under `sfdt.telemetry`.
 - The schema is a per-feature `{ activated, errored, disabled_remote }` integer triple keyed by
   feature id, plus a `monthKey` like `2026-05`.
 - Counts reset to zero at the start of each calendar month and are capped at 500 feature ids.

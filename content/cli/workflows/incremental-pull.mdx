@@ -1,15 +1,35 @@
 ---
 title: Incremental Pull
-description: Define metadata pull groups and use the SQLite delta cache to keep large-org retrieves fast.
+description: Pull only what changed in the org, with its source tracking or the SQLite delta cache.
 ---
 
 import { Callout } from 'nextra/components'
 
 # Incremental Pull
 
-`sfdt pull` retrieves metadata from your default org into local source. A SQLite-backed cache
-tracks what's been retrieved and each component's modification date, so subsequent pulls fetch
-only what changed in the org — a big win on large orgs.
+`sfdt pull` retrieves what changed in your default org into local source. Since 0.33.0 it goes one of two ways,
+and the first line of the output says which:
+
+| Way | Used for |
+|---|---|
+| **Source tracking of the org** | A scratch org, or a sandbox with tracking turned on |
+| **The cache**, a SQLite database with the date of each component | An org without source tracking (production, most Developer Edition orgs), `--full`, and a project that sets `metadataTypes` in `.sfdt/pull-config.json` |
+
+With source tracking, the files of a component that was deleted in the org are deleted locally too.
+
+## When a pull stops
+
+A pull names the files, retrieves nothing and exits `1` when:
+
+- **A component changed in the org and in your local source** (source tracking only).
+- **A file it would overwrite or delete holds uncommitted changes.** Commit or stash them and pull again.
+- **It would delete a file that git holds no copy of,** because git ignores it, it is in a submodule, or there is
+  no repository.
+
+<Callout type="warning">
+  A pull that only **overwrites** a file git cannot see, such as an ignored one, does not stop. Keep a copy of work
+  in ignored files.
+</Callout>
 
 ## Define what gets pulled
 
@@ -32,15 +52,16 @@ only what changed in the org — a big win on large orgs.
 }
 ```
 
-Add or remove types to control the scope.
+Add or remove types to control the scope. A project that sets `metadataTypes` always uses the cache, because the
+tracking of an org cannot be limited to types.
 
 ## Pull modes
 
 ```bash
-sfdt pull             # incremental — only changed components
-sfdt pull --full      # force a full retrieve and rebuild the cache
+sfdt pull             # what changed in the org
+sfdt pull --full      # everything the org lists, with the cache, and rebuild the cache
 sfdt pull --status    # show cache status (last pull time, component counts)
-sfdt pull --dry-run   # preview without writing
+sfdt pull --dry-run   # show what would be retrieved without retrieving
 ```
 
 Use `sfdt pull` after an admin makes changes directly in the org to bring source back in sync.

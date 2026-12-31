@@ -34,7 +34,7 @@ sfdt audit retirements --fail-within 60   # retirement radar as a CI gate
 | `soap-logins` | SOAP `login()` traffic (lookback `audit.soapLoginLookbackDays`): logins on API 31.0–64.0, which retire in Summer '27, and every SOAP `login()` user, at any API version, without the **Use Any API Auth** permission (required since 1 December 2026) |
 | `oauth-flows` | Logins that still use the OAuth **username-password** or **user-agent** flows, which stop on 20 February 2027 (lookback `audit.oauthFlowLookbackDays`, default 30) — see [below](#the-oauth-flows-check) |
 | `unused-apex` | Apex classes with zero test coverage (heuristic) |
-| `apex-unreferenced` | Apex classes with no inbound metadata dependency |
+| `apex-unreferenced` | Apex classes with no inbound metadata dependency. Salesforce leaves reports out of this data: check them yourself before you delete a class |
 | `inactive-users` | Active users with no recent login (beyond `audit.inactiveUserDays`) |
 | `api-versions` | Apex classes/triggers, Flows, LWC, and Aura below `audit.minApiVersion`, or more than `audit.apiVersionWarnBehind` versions behind the org (Flow/LWC/Aura degrade independently if an org can't query them) |
 | `inactive-flows` | Flow definitions with no active version |
@@ -302,6 +302,7 @@ Retrieves the components the org lists into a new folder,
 ```bash
 sfdt monitor backup
 sfdt monitor backup --org production --json
+sfdt monitor backup --org production --commit --push   # record it as git history
 ```
 
 | Status | Meaning | Exit code |
@@ -310,14 +311,37 @@ sfdt monitor backup --org production --json
 | `warn` | A partial backup: some components are missing, or Profile and PermissionSet files hold only part of their access. The findings give the reasons | `0` |
 | `error` | Nothing was backed up, components are missing without a reason, or the backup directory was refused | `1` |
 
-A metadata type the org names but whose components cannot be listed is left out, with a warning on
-stderr only. A backup changes neither your project's source nor its source tracking.
+A type or folder that could not be listed makes the backup partial (`warn`), and a finding names it. A type the
+org itself cannot list is only named at the end of the summary. Reports, dashboards, documents and email templates
+are backed up from every folder; the folders themselves are not. A backup changes neither your project's source nor
+its source tracking.
 
 <Callout type="warning">
   **Since 0.30.0 `monitoring.backupDir` must be a real directory inside the project,** outside every
   package directory of `sfdx-project.json` and not reached through a symbolic link. Any other value is
   refused before the org is read. To keep backups out of git, add the folder to `.gitignore`, **not**
   to `.forceignore`: the Salesforce CLI writes nothing into a directory that `.forceignore` excludes.
+</Callout>
+
+#### A git history of the org
+
+Since 0.33.0 `--commit` also records the backup as a commit on a branch of its own and lists what was added,
+changed and deleted since the last one. Run it on a schedule with
+[`sfdt ci init --type backup`](/cli/ci-cd#workflow-types).
+
+| Option | Description |
+|---|---|
+| `--commit` | Record the backup on the branch `sfdt-backup/<org>`. A run that finds no change makes no commit |
+| `--branch <name>` | Use another branch. sfdt refuses the default branch, a checked-out branch, and a branch it did not create |
+| `--push` | Push the branch, never by force. A push that fails exits `1`; the commit stays on the local branch |
+| `--notify` | Send the list of changes to your [notification channels](/cli/notifications), also when nothing changed. A channel is told about every run only with `severityThreshold: "ok"` |
+
+A component is recorded as deleted only when the org was asked and does not have it. One that could not be listed
+or retrieved keeps its last recorded version. Your checkout and current branch are not touched.
+
+<Callout type="warning">
+  **Everyone who can read the repository can read the branch, and it holds the configuration of the org.** Use a
+  private repository.
 </Callout>
 
 ---

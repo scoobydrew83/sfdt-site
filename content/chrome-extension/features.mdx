@@ -38,7 +38,7 @@ API calls — the Objects list fills in after first paint. Manage custom name→
 
 ### Docked side panel
 
-The tools can also run in a docked Chrome **side panel** (Firefox: native `sidebar_action`)
+The tools can also run in a docked Chrome **side panel**
 instead of the centered modal — open it from the toolbar popup's **Open side panel** button. It
 hosts the full Workspace next to the page you're on, **follows the active org** as you switch tabs
 (and quietly disables itself on non-Salesforce tabs), and an Appearance › **Default tool surface**
@@ -242,7 +242,7 @@ Requires the bridge — the findings come from a CLI run, not from the org.
 | `missing-description-flags` | Flags Flow nodes and the Flow itself when they lack a description, with inline ⚠ markers |
 | `api-name-generator` | Generates API names from labels using a configurable case style — defaults to **camelCase** (also works in Object Manager) |
 | `ai-assistant` 🔌 | Token estimates plus AI answers about the current Flow via the bridge (Claude / Gemini / OpenAI) |
-| `flow-deploy` 🔌 | Deploys the current Flow via the bridge (`sf project deploy start --metadata Flow:...`) |
+| `flow-deploy` 🔌 | **Deploy or Deactivate**: deploys the current Flow via the bridge (`sf project deploy start --metadata Flow:...`), or deactivates its active version |
 
 ## Setup → Flows
 
@@ -283,7 +283,7 @@ Requires the bridge — the findings come from a CLI run, not from the org.
 | `show-api-names` | Toggle inline field API names on record pages (object API name + 18-char id in the header), with copy helpers: Id, Apex `insert`, SOQL `SELECT`, and a field picker that hands any field to **Field Impact Analysis** |
 | `data-import` | Guided CSV data import into the org |
 | `field-creator` | Bulk-create multiple custom fields at once |
-| `metadata-retrieve` | Manifest builder + retrieve/deploy: browse metadata types and members, tick components, and watch a live `package.xml` — or **destructiveChanges.xml pair** (Additive / Destructive mode toggle, with a deletion warning) — preview. With the [bridge](/chrome-extension/bridge) connected, discovery and XML come from the sfdt CLI (`manifest.discover` / `manifest.render` — byte-identical to `sfdt manifest`); without it, the extension falls back to the SOAP API. Selections persist per org, with clear-all |
+| `metadata-retrieve` | Manifest builder + retrieve/deploy: browse metadata types and members, tick components, and watch a live `package.xml` — or **destructiveChanges.xml pair** (Additive / Destructive mode toggle, with a deletion warning) — preview. With the [bridge](/chrome-extension/bridge) connected, discovery and XML come from the sfdt CLI (`manifest.discover` / `manifest.render` — byte-identical to `sfdt manifest`); without it, the extension falls back to the SOAP API. Selections persist per org, with clear-all. In an org that is not a sandbox, or that cannot be asked, a deploy starts as **Check Only** with `RunLocalTests`, and one that changes the org asks you to type the org's name |
 | `export-for-prompt` | Copy a dense Markdown schema for an object to the clipboard for pasting into an LLM prompt |
 | `schema-browser` | Two-pane object/field explorer (types, picklists, formula source, reference cross-links, child relationships) with **Copy API name**, **Insert into query** (into the SOQL Runner), and an **Export selected for prompt** field picker — see [Highlights](#schema-browser-schema-browser) |
 | `field-impact` | **What writes this field?** — the Flows (parsed, not guessed), workflow field updates, and Apex classes/triggers that write a given field, each labelled confirmed or inferred, with open links — see [Highlights](#field-impact-analysis-field-impact) |

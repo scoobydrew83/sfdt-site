@@ -161,7 +161,9 @@ sfdt preflight --strict
   `sf apex run test --test-level RunLocalTests --code-coverage` against the org of the run and compares
   the org-wide coverage with `deployment.coverageThreshold` (default 75). The coverage figure is
   read from the real result; a run that reports no coverage figure is a warning, not 0%, and
-  output that is not JSON is recorded as a failed test run with `sf`'s stderr shown.
+  output that is not JSON is recorded as a failed test run with `sf`'s stderr shown. When the org cannot be
+  reached (an alias that is not signed in, an expired sign-in, a domain that does not resolve) the check is the
+  warning `Apex tests skipped — org unreachable`, and a NO-GO only in strict mode.
 - `CHANGELOG.md` has unreleased content
 - Deploy advisories, when `deployment.advisories.failOn` lists codes to stop on (for example
   `ApexApiVersionRetirement`) — see [Smart Deploy](/cli/smart-deploy#deploy-advisories)
@@ -295,8 +297,9 @@ See the [Production Release workflow](/cli/workflows/production-release) for the
 ## `sfdt ci`
 
 Generates ready-to-use CI/CD pipeline templates for GitHub, GitLab, Azure DevOps, or Bitbucket —
-six workflow types: scheduled org **monitoring**, PR **smart-deploy validation**, approval-gated
-**release** deploys, **scratch-org CI**, an **agent-test gate**, and a daily **evidence archive**.
+seven workflow types: scheduled org **monitoring**, PR **smart-deploy validation**, approval-gated
+**release** deploys, **scratch-org CI**, an **agent-test gate**, a daily **evidence archive**, and a scheduled
+**org backup** as git history.
 Three subcommands: `init` generates a pipeline, `doctor` checks the sign-in a pipeline depends on,
 and `describe` prints the project's pipeline rules.
 
@@ -310,7 +313,7 @@ sfdt ci describe --json                          # pipeline rules for an agent o
 ```
 
 Key options: `--provider github|gitlab|azure|bitbucket` (required), `--type
-monitor|deploy|release|scratch|agent-test|archive`, `--auth jwt|sfdx-url` (default `jwt`), `--runner
+monitor|deploy|release|scratch|agent-test|archive|backup`, `--auth jwt|sfdx-url` (default `jwt`), `--runner
 npx|docker|action`, plus per-type flags (`--cron`, `--org`, `--branch`, `--environment`,
 `--delta-base`, `--definition-file`, `--snapshot`, `--pr-comment`, `--code-analyzer-action`,
 `--node`) and output control (`--out`, `--print`, `--force`, `--json`).

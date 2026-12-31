@@ -128,6 +128,15 @@ export default function Privacy() {
             exceptions by <span className="mono">test/sid-never-leaves-worker.test.ts</span>.
           </li>
           <li>
+            <strong>An access token of your org, only if you set up the optional sign-in.</strong>{" "}
+            Some orgs refuse the browser session for API calls. For such an org you can add an app
+            that an admin created there and sign in through it (OAuth 2.0 with PKCE). The token is
+            kept in memory-only session storage and in the background service worker, is sent only
+            to the org you signed in to, and is removed when the browser closes. No refresh token is
+            requested and no consumer secret is asked for. Signing out revokes the token at
+            Salesforce.
+          </li>
+          <li>
             <strong>Your org&rsquo;s data, when you run a tool.</strong> SOQL/SOSL results, record
             fields, Flow and other metadata, debug logs, org limits, test and coverage results, and
             streaming events are fetched from your org&rsquo;s REST, Tooling, SOAP and streaming
@@ -175,6 +184,14 @@ export default function Privacy() {
                 <td>Only while you have telemetry switched on</td>
               </tr>
               <tr>
+                <td className="mono">sfdt.signInApps</td>
+                <td>
+                  Only with the optional sign-in: the My Domain host and consumer key of each app
+                  you added. No token and no secret
+                </td>
+                <td>You add or remove an app on the options page</td>
+              </tr>
+              <tr>
                 <td className="mono">sfdt.activity</td>
                 <td>
                   The last 100 operations you ran: timestamp, tool id, action label, outcome, and a
@@ -192,7 +209,8 @@ export default function Privacy() {
           A separate memory-only cache (<span className="mono">chrome.storage.session</span>, which
           the browser clears when it closes) holds the resolved API hostname and org id per
           Salesforce host so each call does not have to re-resolve it. It never holds the session
-          cookie. Incognito windows get a wholly separate session (
+          cookie. With the optional sign-in it also holds the access token, and a SHA-256 hash of a
+          session that Salesforce refused, so that session is not tried again. Incognito windows get a wholly separate session (
           <span className="mono">incognito: &quot;split&quot;</span>), so incognito and normal
           browsing never share resolved sessions.
         </p>
@@ -320,8 +338,15 @@ export default function Privacy() {
                 <td className="mono">sidePanel</td>
                 <td>
                   Dock the extension&rsquo;s own tool panel beside Lightning. No new data access and
-                  no new host access. Chrome only; Firefox&rsquo;s native sidebar needs no
-                  permission
+                  no new host access
+                </td>
+              </tr>
+              <tr>
+                <td className="mono">identity</td>
+                <td>
+                  Only for the optional sign-in: open the login page of your own Salesforce org and
+                  receive the answer. Not used until you add an app and click Sign in. It reads no
+                  Google account, email address or browser profile data
                 </td>
               </tr>
               <tr>

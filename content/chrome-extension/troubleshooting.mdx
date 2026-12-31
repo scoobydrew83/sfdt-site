@@ -36,9 +36,9 @@ sfdt extension stats --limit 10
 ## Console logging
 
 Open DevTools on the Salesforce tab (`Cmd`/`Ctrl`+`Opt`/`Alt`+`I` → Console). The extension tags
-its messages with `[SFUT]`:
+its messages with `[SFDT]`:
 
-- `[SFUT]` informational messages are expected (e.g. `[SFUT] Shell mounted.`).
+- `[SFDT]` informational messages are expected (e.g. `[SFDT] Shell mounted.`).
 - Anything **red** is a regression worth reporting.
 
 ## Common issues
@@ -51,6 +51,8 @@ its messages with `[SFUT]`:
 | ⚡ side button doesn't appear | You're not on a Salesforce page, or it's inside a VF iframe | The button mounts only in the top frame of Salesforce pages |
 | Deploy, rollback, activate or deactivate fails with `ORG_MISMATCH` or `ORG_UNVERIFIED` | The project's `defaultOrg` is not the org open in the tab, or an org id could not be read | Open the right org, or change `defaultOrg` in the project |
 | Deploy, rollback, activate or deactivate asks for a CLI update | The CLI speaks a bridge protocol older than 1.5 | Update `@sfdt/cli` to 0.30.0 or later and restart `sfdt ui` |
+| Every tool fails with `INVALID_SESSION_ID` although you are logged in | The org probably lets only approved apps use the API (API Access Control) | Set up the [sign-in](/chrome-extension/settings#sign-in-for-orgs-that-refuse-the-browser-session) for the org |
+| Show API Names says "layout not recognised" | The record page has neither the field labels nor the header the tool looks for | Report it with the page type; the other tools are not affected |
 | Major protocol mismatch warning | Extension and CLI versions diverged | Update both to the latest; see [Bridge](/chrome-extension/bridge#versioned-wire-protocol) |
 
 <Callout type="info">
