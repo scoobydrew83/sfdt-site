@@ -26,6 +26,18 @@ sfdt compare --source local --target production
 Then open `sfdt ui` → **Compare** and filter by `target-only` to see what exists in production
 but isn't in your repo (often manual changes that need to be reclaimed into source).
 
+## Compare the content too
+
+By default compare looks at names only: `both` does not say that the content is the same. Since 0.33.0
+`--content` also compares the files:
+
+```bash
+sfdt compare --source staging --target production --content
+```
+
+A component that both sides hold is then `both`, `different` or `not-compared` with the reason. It takes as long
+as a pull of the same components.
+
 ## Promote sandbox changes to production
 
 <Steps>
@@ -48,6 +60,7 @@ sf project deploy start --manifest deploy/promote.xml --target-org production
 
 ## Drift vs Compare
 
-Reach for **compare** when you care about the *presence* of members across orgs. Reach for
-**drift** when you care about *content* differences between local source and one org. See the
+Reach for **compare** when you care about the *presence* of members across orgs, or, with `--content`, about
+their content in two orgs. Reach for **drift** when you care about *content* differences between local source and
+one org. See the
 [Drift vs Compare table](/cli/commands/metadata#drift-vs-compare).

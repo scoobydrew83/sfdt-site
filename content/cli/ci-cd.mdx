@@ -65,9 +65,10 @@ sfdt audit --json | jq '.status'          # 0 when healthy
 
 ## Generating a pipeline — `sfdt ci init`
 
-`sfdt ci init` generates a ready-to-run pipeline for your Git provider — six workflow types:
+`sfdt ci init` generates a ready-to-run pipeline for your Git provider — seven workflow types:
 scheduled **org monitoring**, PR **smart-deploy validation**, approval-gated **release
-deploys**, **scratch-org CI**, an **agent-test gate**, and a daily **evidence archive**.
+deploys**, **scratch-org CI**, an **agent-test gate**, a daily **evidence archive**, and a scheduled
+**org backup** as git history.
 
 ```bash
 sfdt ci init --provider github --type monitor --cron "0 6 * * *"
@@ -80,6 +81,7 @@ sfdt ci init --provider github --type deploy --runner action   # one-step workfl
 sfdt ci init --provider github --type agent-test --org uat \
   --agent Support_Agent --agent-version 3 --spec Support_Agent_Test
 sfdt ci init --provider github --type archive
+sfdt ci init --provider github --type backup --org production
 sfdt ci init --provider bitbucket --type deploy --print        # print instead of write
 ```
 
@@ -89,13 +91,13 @@ accepts `--auth` and `--runner`).
 | Flag | Default | Notes |
 |---|---|---|
 | `--provider <name>` | (required) | `github` \| `gitlab` \| `azure` \| `bitbucket` |
-| `--type <type>` | `monitor` | `monitor` (scheduled health) \| `deploy` (PR validation) \| `release` (real deploy) \| `scratch` (scratch-org CI) \| `agent-test` (Agentforce agent test gate on PRs) \| `archive` (daily `sfdt audit archive`) |
+| `--type <type>` | `monitor` | `monitor` (scheduled health) \| `deploy` (PR validation) \| `release` (real deploy) \| `scratch` (scratch-org CI) \| `agent-test` (Agentforce agent test gate on PRs) \| `archive` (daily `sfdt audit archive`) \| `backup` (scheduled `sfdt monitor backup --commit --push --notify`) |
 | `--agent <apiName>` | — | Agent-test only: the agent to activate before the test |
 | `--agent-version <n>` | — | Agent-test only: the agent version to activate |
 | `--spec <apiName>` | — | Agent-test only: the agent test to run (`AiTestingDefinition` or `AiEvaluationDefinition`) |
 | `--auth <method>` | config `ci.authMethod` or `jwt` | `jwt` \| `sfdx-url` — swaps the generated auth steps and the documented secrets. `sfdx-url` still works but prints a warning (also in the `--json` result as `warnings` and in the generated file's header): a stored auth URL can stop working under Refresh Token Rotation |
 | `--runner <name>` | config `ci.runner` or `npx` | `npx` \| `docker` \| `action`. `docker` (GitLab/Bitbucket only): job runs on `ghcr.io/scoobydrew83/sfdt:latest` — no per-run CLI installs. `action` (GitHub only; monitor/deploy/release): one `uses: scoobydrew83/sfdt@v0` step replaces setup/auth — see [GitHub Action](/cli/github-action). Scratch is excluded from `action` because it drives raw `sf` commands with their own always-run cleanup |
-| `--cron <expr>` | `0 6 * * *` | Schedule for monitor workflows |
+| `--cron <expr>` | `0 6 * * *` | Schedule for monitor, archive and backup workflows (keep archive daily) |
 | `--org <alias>` | `config.defaultOrg` | Target org alias embedded in the workflow. For `--type scratch` this is the **Dev Hub** alias |
 | `--branch <name>` | config `defaultBranch` or `main` | Protected branch that triggers a release workflow |
 | `--environment <name>` | config `ci.environment` or `production` | Approval environment for release workflows |
@@ -141,6 +143,23 @@ accepts `--auth` and `--runner`).
 - **`archive`** — runs `sfdt audit archive --notify --json` every day and carries the
   [evidence archive](/cli/commands/org-health#the-evidence-archive-archive) from run to run. Not
   available with `--runner action`.
+- **`backup`** — runs `sfdt monitor backup --commit --push --notify` on the `--cron` schedule, so the branch
+  `sfdt-backup/<org>` gets a commit for every run that finds a change. See
+  [A git history of the org](/cli/commands/org-health#a-git-history-of-the-org). Not available with
+  `--runner action`. The job must be allowed to push:
+
+  | Provider | You set by hand |
+  |---|---|
+  | GitHub | Nothing: the job token gets `contents: write` |
+  | GitLab | **Settings > CI/CD > Job token permissions > Allow Git push requests to the repository**. The owner of the schedule must be allowed to push |
+  | Azure | **Contribute** and **Create branch** for `<project> Build Service (<organization>)` in the repository's security settings |
+  | Bitbucket | Nothing |
+
+<Callout type="warning">
+  **An org backup branch holds the configuration of the org,** and everyone who can read the repository can read
+  it. Use a private repository. A branch rule that covers `sfdt-backup/*` must let the job push. These templates
+  have not been run on their providers yet.
+</Callout>
 
 <Callout type="warning">
   **The evidence archive is personal data, and it is stored as a pipeline artifact** (repository Downloads

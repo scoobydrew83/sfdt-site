@@ -17,6 +17,55 @@ repository; this page summarizes recent highlights.
   [Extension `CHANGELOG.md`](https://github.com/scoobydrew83/sfdt/blob/main/extension/CHANGELOG.md)
 </Callout>
 
+## `@sfdt/cli` — 0.33.0
+
+Git history of an org, retrofit as a pull request, and drift checks that work on production. Before you upgrade:
+
+- **`sfdt pull` stops before it overwrites uncommitted changes,** and exits `1`. Commit or stash them first.
+- **`sfdt drift` has a new status, `incomplete`,** when some components could not be compared. A script that reads
+  `driftStatus` should expect it.
+- **`sfdt monitor backup` is `warn`, not `ok`,** when a type or folder could not be listed.
+
+New:
+
+- **[A git history of an org](/cli/commands/org-health#a-git-history-of-the-org):** `sfdt monitor backup --commit`
+  records each backup on a branch and lists what changed. `sfdt ci init --type backup` writes the scheduled job.
+- **[`sfdt retrofit --pull-request`](/cli/retrofit#a-pull-request-instead-of-a-deploy)** opens a GitHub pull
+  request instead of deploying, and `--include-deletions` also removes what the source org no longer has.
+- **[`sfdt compare --content`](/cli/commands/metadata#sfdt-compare)** compares the content, not only the names.
+- **[`sfdt drift`](/cli/commands/metadata#sfdt-drift) works on orgs without source tracking,** such as production,
+  and has `--direction deploy` and `--fail-on-drift`.
+- **[`sfdt pull`](/cli/workflows/incremental-pull) uses the source tracking of an org that has it.**
+
+Fixed:
+
+- **Reports, dashboards, documents and email templates are found.** `pull`, `compare`, `scan`, `retrofit` and
+  `monitor backup` saw none of them before.
+- **`sfdt audit apex-unreferenced` and `sfdt field usage` no longer call something unreferenced** because
+  Salesforce cut the answer off at 2,000 rows.
+- **The dashboard's preflight dependency check works.** It never found anything before.
+- **Security:** `js-yaml` 4.3.3, without GHSA-2xrw-5p2q-h55j.
+
+## `@sfdt/extension` (Chrome) — 0.21.0
+
+Works with `@sfdt/cli` 0.27.0 or later; deploy, rollback, activate and deactivate need 0.30.0 or later. The Chrome
+Web Store can offer it later than this page, because each version is reviewed there first.
+
+- **[Sign-in for orgs that refuse the browser session](/chrome-extension/settings#sign-in-for-orgs-that-refuse-the-browser-session).**
+  In an org with API Access Control you can sign in through an External Client App. Off until you add an app.
+  **New permission: `identity`**, used for this only.
+- **A deploy to a production org is guarded:** it starts as Check Only with `RunLocalTests`, and one that changes
+  the org asks you to type its name.
+- **"Deploy or Rollback…" in Flow Builder is now "Deploy or Deactivate…",** which is what it always did.
+- **Fixed:** demo, patch and free orgs are called on their own host. Before, the extension called another org.
+
+## `sfdt.sfdt-devtools` (VS Code) — 0.10.0
+
+Made for `@sfdt/cli` 0.33.0.
+
+- **Org backup pipelines** for GitHub, GitLab, Azure DevOps and Bitbucket in the Commands tree.
+- **Fixed:** Org Health shows the real drift result. Before, it said "in sync" every time.
+
 ## `@sfdt/cli` — 0.32.1
 
 Dependency updates. If you use email notifications, read the first point before you upgrade.

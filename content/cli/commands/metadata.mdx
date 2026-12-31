@@ -96,14 +96,15 @@ See [Multi-package projects](/cli/workflows/multi-package) for the scoped workfl
 
 ## `sfdt pull`
 
-Pulls metadata from the configured default org into your local source, using a SQLite-backed
-cache so only components that changed in the org since the last pull are re-fetched.
+Pulls what changed in the configured default org into your local source. Since 0.33.0 an org with source
+tracking is pulled with its own tracking, and every other org with a SQLite-backed cache. The first line of the
+output says which way the pull went. See [Incremental Pull](/cli/workflows/incremental-pull).
 
 ```bash
-sfdt pull             # incremental — only changed components
-sfdt pull --full      # force a full retrieve and rebuild the cache
+sfdt pull             # what changed in the org
+sfdt pull --full      # everything the org lists, with the cache, and rebuild the cache
 sfdt pull --status    # show cache status (last pull time, component counts)
-sfdt pull --dry-run   # preview without writing
+sfdt pull --dry-run   # show what would be retrieved without retrieving
 sfdt pull --metadata ApexClass:MyClass --org uat   # only this metadata, from this org
 ```
 
@@ -114,8 +115,14 @@ sfdt pull --metadata ApexClass:MyClass --org uat   # only this metadata, from th
 | `--org <alias>` | With `--metadata` or `--manifest`: org to retrieve from (default `config.defaultOrg`) |
 | `--json` | With `--metadata` or `--manifest`: the files that were written, as a JSON envelope. A component the org could not give is an error |
 
-Every retrieve **overwrites the local files** of that metadata. `sfdt pull` always names the org it
-reads from, so the Salesforce CLI's own default org is not used.
+`sfdt pull` always names the org it reads from, so the Salesforce CLI's own default org is not used.
+
+<Callout type="warning">
+  **Since 0.33.0 a pull without `--metadata` or `--manifest` stops before it retrieves, and exits `1`,** when a
+  file it would overwrite or delete holds uncommitted changes, or, with source tracking, when a component changed
+  on both sides. It names the files. Git cannot tell for files it ignores or for files in a submodule: a pull
+  overwrites those without a warning, so keep a copy of work in ignored files.
+</Callout>
 
 What gets pulled is defined in `.sfdt/pull-config.json`:
 
@@ -143,22 +150,40 @@ directly in the org without being committed. Result written to `logs/drift-lates
 ```bash
 sfdt drift
 sfdt drift --org staging
+sfdt drift --direction deploy       # what a deploy of the local source would change
+sfdt drift --fail-on-drift          # exit 1 when a component differs
 ```
 
 | Option | Description |
 |---|---|
 | `--org <alias>` | Target org (defaults to `config.defaultOrg`) |
-| `--json` | Structured output |
+| `--direction <pull\|deploy>` | `pull` (default): what a retrieve from the org would change in the local source. `deploy`: what a deploy of the local source would change in the org |
+| `--fail-on-drift` | Exit `1` when the status is `drift`. Without it the exit code says only whether the check ran |
+| `--json` | One JSON envelope on stdout: `driftStatus`, `direction`, `comparedBy`, `notCompared` and `components` |
 
-Drift tells you which components differ. It runs `sf project retrieve preview --json`, which needs
-an org with source tracking (scratch orgs and sandboxes with tracking turned on), and reads the
-result's three lists:
+| Status | Meaning |
+|---|---|
+| `clean` | Everything was compared and nothing differs |
+| `drift` | At least one component differs |
+| `incomplete` | Nothing that was compared differs, but some components were not compared. They are listed as **Not compared** with the reason. `--fail-on-drift` exits `0` here and prints a warning |
+
+**An org without source tracking** (production, most Developer Edition orgs) works since 0.33.0. The Salesforce
+CLI cannot say what changed there, so sfdt retrieves what the local source holds into a temporary project, never
+into yours, and compares the files. Profiles, permission sets and folders are **Not compared**. A file that was
+written by hand and never retrieved can show as **Modified**, because the org adds default values to it: retrieve
+such a component once.
+
+**An org with source tracking** (scratch orgs and sandboxes with tracking turned on) is checked with
+`sf project retrieve preview --json`, and the result's three lists are read:
 
 | Preview list | Reported as |
 |---|---|
 | `toRetrieve` (changed in the org) | **Modified**, or **Added** when no local file backs the component |
 | `toDelete` (gone from the org, still in local source) | **Deleted** |
 | `conflicts` (changed on both sides) | Listed as conflicts, recorded as **Modified** |
+
+With `--direction deploy` it reads `sf project deploy preview` instead: **Modified** is new or changed in the
+local source, **Deleted** is deleted from the local source and still in the org.
 
 Components matched by `.forceignore` are counted and shown but are not drift.
 
@@ -178,12 +203,14 @@ Components matched by `.forceignore` are counted and shown but are not drift.
 ## `sfdt compare`
 
 Compares the full metadata **inventory** between two orgs, or between local source and an org.
-Unlike drift, compare checks for the presence or absence of entire members.
+It compares names: which members exist on one side only, and which on both. With `--content` it also
+compares the files of the members both sides hold.
 
 ```bash
 sfdt compare                                  # local source vs default org
 sfdt compare --target sandbox-uat             # local source vs a named sandbox
 sfdt compare --source prod --target sandbox   # org-to-org comparison
+sfdt compare --content                        # also compare the content of what both sides hold
 sfdt compare --output deploy/missing.xml      # write source-only items as package.xml
 ```
 
@@ -191,10 +218,20 @@ sfdt compare --output deploy/missing.xml      # write source-only items as packa
 |---|---|
 | `--source <alias\|local>` | Source side; `local` or an org alias (default `local`) |
 | `--target <alias>` | Target org (defaults to `config.defaultOrg`) |
+| `--content` | Since 0.33.0: also retrieve the components both sides hold and compare their files. Takes as long as a pull of the same components |
 | `--output <file>` | Write a `package.xml` of source-only items to this path |
 
-Results land in `logs/compare-latest.json` and the dashboard's Compare page (filter by
-`source-only` / `target-only` / `both`, plus a per-component XML diff).
+Without `--content`, `both` says only that both sides have a member of that name. With it, each org's copy is
+retrieved into a temporary project, never into yours, and a component is `both` (same content), `different` or
+`not-compared` with a reason. Profiles, permission sets, folders and members kept inside their parent's file are
+not compared.
+
+A type that one side cannot list, or could not list in full, is left out and named (`notCompared`). Members of
+managed packages and standard ones that only one side has are marked (`origin`), as far as the org says which they
+are. The local source is read from every package directory.
+
+Results land in `logs/compare-latest.json` and the dashboard's Compare page (filter by status, plus a
+per-component XML diff). Tick **Compare content** there for the same as `--content`.
 
 ### Drift vs Compare
 
@@ -202,6 +239,7 @@ Results land in `logs/compare-latest.json` and the dashboard's Compare page (fil
 |---|---|
 | Has anyone changed metadata in the org directly? | `sfdt drift` |
 | What metadata exists in one org but not the other? | `sfdt compare` |
+| Is the content the same in two orgs? | `sfdt compare --content` |
 | Is my local source the authoritative version of what's deployed? | `sfdt drift` |
 | What needs deploying to bring a sandbox up to par with prod? | `sfdt compare` |
 | Generate a manifest of what's missing from the target? | `sfdt compare --output missing.xml` |
@@ -224,6 +262,10 @@ sfdt scan --format table
 | `--org <alias>` | Org to scan (defaults to `config.defaultOrg`) |
 | `--output <file>` | Output file |
 | `--format <json\|table>` | Output format |
+
+The inventory holds every type the org lists with its child types (`CustomField`, `ListView`, `WorkflowAlert` and
+others), and reports, dashboards, documents and email templates folder by folder. The scan says which types and
+folders it could not list.
 
 ---
 
@@ -258,6 +300,9 @@ Supported `--type` values: `ApexClass`, `ApexTrigger`, `ApexPage`, `ApexComponen
   (others → this component) — each bucketed by metadata type. An unsupported `--type` or a name
   that resolves to nothing surfaces a clean error / not-found message.
 </Callout>
+
+Salesforce leaves reports out of this data and returns at most 2,000 rows for each direction. The result says so
+when a list was cut off.
 
 ### Source-parsed gaps (`--gaps`)
 
@@ -344,6 +389,7 @@ sfdt retrofit --source prod --target uat                 # validate-only by defa
 sfdt retrofit --source prod --target uat --execute       # real deploy
 sfdt retrofit --source prod --no-deploy                  # retrieve + commit only
 sfdt retrofit --source prod --no-commit                  # retrieve only (review yourself)
+sfdt retrofit --source prod --pull-request               # open a GitHub pull request instead of deploying
 sfdt retrofit --source prod --target uat --metadata "CustomField,ValidationRule,Layout"
 ```
 
@@ -356,6 +402,8 @@ sfdt retrofit --source prod --target uat --metadata "CustomField,ValidationRule,
 | `--no-commit` | Retrieve only; leave changes uncommitted for review |
 | `--no-deploy` | Retrieve and commit, but do not deploy to a target |
 | `--execute` | Perform a real deploy to the target (default is validate-only) |
+| `--pull-request` | Deploy nothing: push the retrofit commit on its own branch and open a GitHub pull request into the current branch. Not with `--target`, `--execute` or `--no-commit`. See [A pull request instead of a deploy](/cli/retrofit#a-pull-request-instead-of-a-deploy) |
+| `--include-deletions` | Remove the local components the source org does not have, in the retrofit commit. Without it they are only reported. See [Components the source org does not have](/cli/retrofit#components-the-source-org-does-not-have) |
 | `--skip-preflight` | Skip preflight checks before deploying |
 | `--json` | One JSON envelope on stdout; progress goes to stderr. `deployed` is true only after a real deploy |
 

@@ -190,7 +190,7 @@ org tools. The old `production` argument of some tools is gone.
 | `sfdt_deploy` | `targetOrg` (req), `manifest`, `testLevel`, `testClasses`, `destructiveTiming`, `smart`, `deltaBase`, `deltaHead`, `confirmOrg`, `confirmExecution` (req) — always deploys; use `sfdt_validate` for a check-only run |
 | `sfdt_quick_deploy` | `validationJobId` (req), `targetOrg` (req), `confirmOrg`, `confirmExecution` (req) |
 | `sfdt_rollback` | `org`, `manifest`, `confirmOrg`, `confirmExecution` (req) — redeploy previous manifest: deploys an archived `package.xml`; it does not restore earlier content and does not undo later deploys. For `confirmOrg` see [Who confirms a write](#who-confirms-a-write). |
-| `sfdt_retrofit` | `source` (req), `target`, `metadata`, `execute`; real deploys require `confirmExecution` |
+| `sfdt_retrofit` | `source` (req), `target`, `metadata`, `execute`, `includeDeletions` (removes the local components the source org does not have, in the retrofit commit; without it they are only returned as `notInSource`); real deploys require `confirmExecution` |
 | `sfdt_release` | `version`, `package` (default `all`), `name`, `commit`, `tag`, `confirmExecution` (req) — builds the release manifest, a README and the changelog section and writes them to the repo; `commit` and `tag` are opt-in; never pushes or deploys |
 
 <Callout type="info">
@@ -214,8 +214,8 @@ org tools. The old `production` argument of some tools is gone.
 
 | Tool | Arguments |
 |---|---|
-| `sfdt_drift` | `org` (optional) |
-| `sfdt_compare` | `source` (req), `target` (req) |
+| `sfdt_drift` | `org` (optional), `direction` (`pull` default, or `deploy`). `driftStatus` is `clean`, `drift` or `incomplete`; `incomplete` means that some components were not compared |
+| `sfdt_compare` | `source` (req), `target` (req) — compares names, not content (`contentCompared` is `false`) |
 | `sfdt_org_list` | The orgs the Salesforce CLI on this machine is signed in to: alias, username, kind, default flags and expiry; no tokens. Read-only. |
 | `sfdt_quality` | `fixPlan`, `apexGuru` (org-side ApexGuru check only; license-gated, degrades to skipped), `org` (target for `apexGuru`) |
 | `sfdt_logs` | `type` — `preflight` \| `drift` \| `deploy` \| `rollback` \| `quality` |

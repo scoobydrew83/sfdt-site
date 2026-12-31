@@ -78,10 +78,10 @@ pipelines, prefer JWT.
 <Callout type="warning">
   **Refresh Token Rotation.** If the connected app or external client app that issued the auth URL
   uses Refresh Token Rotation, which Salesforce enforces for new apps that use refresh tokens, the
-  stored token can stop working once it rotates, and the pipeline then fails to sign in.
+  token works only once, so it cannot be used for a pipeline. A token from the Salesforce CLI's default app ends
+  after 30 days without use, so a pipeline that runs less often stops signing in.
   `sfdt ci init --auth sfdx-url` still works, but prints this warning and writes it into the
-  generated file's header. It warns and does not refuse: whether rotation invalidates a stored auth
-  URL in practice is not yet confirmed. `sfdt ci doctor` flags an `SFDX_AUTH_URL` secret the same
+  generated file's header. `sfdt ci doctor` flags an `SFDX_AUTH_URL` secret the same
   way.
 </Callout>
 

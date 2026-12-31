@@ -18,6 +18,7 @@ sfdt retrofit --source prod --target uat                 # validate-only by defa
 sfdt retrofit --source prod --target uat --execute       # real deploy
 sfdt retrofit --source prod --no-deploy                  # retrieve + commit only
 sfdt retrofit --source prod --no-commit                  # retrieve only (review)
+sfdt retrofit --source prod --pull-request               # open a GitHub pull request instead
 sfdt retrofit --source prod --target uat --metadata "CustomField,ValidationRule,Layout"
 ```
 
@@ -38,6 +39,8 @@ Steps:
 | `--no-commit` | Retrieve only, leave changes for review |
 | `--no-deploy` | Retrieve + commit, no deploy |
 | `--execute` | Perform a real deploy (default: validate-only) |
+| `--pull-request` | Open a GitHub pull request instead of deploying ([below](#a-pull-request-instead-of-a-deploy)). Not with `--target`, `--execute` or `--no-commit` |
+| `--include-deletions` | Also remove what the source org does not have ([below](#components-the-source-org-does-not-have)) |
 | `--json` | One JSON envelope on stdout; progress goes to stderr. `deployed` is true only after a real deploy |
 
 Default metadata set: `CustomField`, `ValidationRule`, `Layout`, `CustomLabel`, `RecordType`,
@@ -72,6 +75,38 @@ retrieved metadata is already committed locally.
   already treated as mutating. The MCP tool `sfdt_retrofit` now requires `confirmExecution` on
   both paths.
 </Callout>
+
+### A pull request instead of a deploy
+
+Since 0.33.0 `sfdt retrofit --source <alias> --pull-request` commits what it retrieved on the branch
+`sfdt-retrofit/<alias>` and opens a GitHub pull request into the branch you are on. It needs the GitHub CLI
+(`gh`), signed in. In GitHub Actions that is `GH_TOKEN` with `contents: write` and `pull-requests: write`, and the
+repository setting **Allow GitHub Actions to create and approve pull requests**.
+
+- **Your branch and files stay as they are.** The metadata is retrieved into a temporary checkout of your last
+  commit. No commit or push hook runs, and the commit is not signed.
+- **When a component changed in your branch and in the org, the pull request has the org's version.** Review it.
+- **The next run replaces the commit** and updates the open pull request. It stops when the branch holds a commit
+  that sfdt did not make: merge or close the pull request and delete the branch first.
+- **It stops before it reads the org** when your branch has commits that are not on the remote.
+- **When the org has no differences any more but the pull request is still open,** the run changes nothing and
+  warns: close it, or it brings the old changes back when it is merged.
+- For a remote that is not a GitHub address, such as a mirror, set `GH_REPO` to `owner/name`.
+
+### Components the source org does not have
+
+A retrieve never deletes a file, so a component that was deleted in the source org stays in the project. Since
+0.33.0 the retrofit names the local components that the source org does not have. With `--include-deletions` it
+removes them in the retrofit commit, and the deploy carries the deletions as destructive changes.
+
+<Callout type="warning">
+  A component that was **never deployed** to the source org looks the same as one that was deleted there. Run
+  without `--include-deletions` first and check the list.
+</Callout>
+
+A component whose absence the listing cannot prove, such as a layout, a validation rule or a custom label, is
+listed apart and never removed. With `--pull-request`, pass `--include-deletions` to every run: each run that finds
+changes replaces the commit.
 
 ## PR comments
 

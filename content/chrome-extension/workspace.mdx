@@ -54,7 +54,7 @@ work. Closing a tab also cleanly stops any live work it owned (e.g. an event-mon
 ## Also available as a docked side panel
 
 The same Workspace — the full tool set, tabbed panes, and org switcher — also runs in a docked
-Chrome **side panel** (Firefox: a native `sidebar_action` sidebar), opened from the toolbar
+Chrome **side panel**, opened from the toolbar
 popup's **Open side panel** button. It sits beside the Salesforce tab you're working on, **follows
 the active org** as you switch tabs, and can be made the **default surface** for on-page tools
 (Options › Appearance). See [Command palette & side panel](/chrome-extension/features#highlights).
@@ -110,7 +110,7 @@ rebuilding every tool's session. This is the `org-switcher` feature.
 | `apex-coverage` | Org-wide and per-class Apex code coverage, with deploy-threshold bands |
 | `dependency-explorer` | "What references this / what does this reference" via `MetadataComponentDependency`, for Apex, Flows, fields, pages, and LWC |
 | `flow-quality` | Scores a Flow's quality — fetches the Flow's Metadata (Tooling) and runs `@sfdt/flow-core` in-browser; no bridge needed. A flow's API version is measured against the org's version |
-| `drift-check` 🔌 | Metadata drift via the bridge — returns the latest `sfdt drift` snapshot by default, or runs it live with the "Run live" checkbox; filtered by component. Components and a status come back only with `@sfdt/cli` 0.29.0 or later |
+| `drift-check` 🔌 | Metadata drift via the bridge — returns the latest `sfdt drift` snapshot by default, or runs it live with the "Run live" checkbox; filtered by component. Components and a status come back only with `@sfdt/cli` 0.29.0 or later. **Incomplete** means that some components were not compared |
 | `quality-results` 🔌 | The last [`sfdt quality`](/cli/commands/testing-quality) run as a per-file issue list — severity, line, rule id, message, and engine attribution (pmd, eslint, …), grouped by file worst-first and filterable by severity and engine. Files that map to a Setup component get **Open in Setup**; a skipped scan is reported as skipped, never as a pass |
 | `metadata-scan` 🔌 | Live metadata inventory via the bridge (same as `sfdt scan`) |
 | `org-compare` 🔌 | Live org-vs-org / org-vs-local metadata comparison via the bridge (same as `sfdt compare`) |
