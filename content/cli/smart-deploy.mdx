@@ -18,6 +18,7 @@ sfdt deploy --smart --delta-base origin/main --delta-head HEAD --org uat
 sfdt deploy --smart --prod                         # treat target as production
 sfdt deploy --smart --ai-fix                       # AI analysis on failure
 sfdt deploy --smart --pr-comment                   # decorate the PR with the result
+sfdt deploy --smart --activate-agents              # also activate the deployed Agentforce agents
 ```
 
 ## How it works
@@ -62,6 +63,7 @@ sfdt deploy --smart --pr-comment                   # decorate the PR with the re
   `GenAiPlugin`, `GenAiFunction`, `GenAiPromptTemplate`, `AiEvaluationDefinition`, and
   `AiAuthoringBundle` (the Agent Script authoring bundle). Since 0.30.0 types come from the
   Salesforce metadata registry, so every type the Salesforce CLI deploys is covered.
+  Since 0.34.0 the API 68 agent types are also [checked before the deploy](#agentforce-agents).
 </Callout>
 
 ## Options
@@ -76,6 +78,8 @@ sfdt deploy --smart --pr-comment                   # decorate the PR with the re
 | `--dry-run` | Validate only (no changes applied) |
 | `--ai-deps` | Run AI dependency cleanup on the computed delta first |
 | `--ai-fix` | On failure, run AI deploy-error analysis (or the auto-fix loop, below). The run keeps the deploy's own exit code |
+| `--publish-agents` | After a successful deploy, publish each changed draft `AiAuthoringBundle` |
+| `--activate-agents` | After a successful deploy, activate the highest version deployed or published for each agent of the delta |
 | `--max-turns <n>` | Auto-fix iteration cap (overrides `ai.agent.maxTurns`) |
 | `--pr-comment` | Post the delta + outcome to the current PR as one sticky comment, updated on each run instead of added (GitHub through `gh`, GitLab, Azure DevOps or Bitbucket) |
 | `--notify` | Dispatch `deploy-success` / `deploy-failure` through configured notification channels after the run (see below) |
@@ -129,6 +133,45 @@ envelope.
   `warn` first. After a sandbox refresh, expect changed members until the next pull or guarded deploy.
 </Callout>
 
+## Agentforce agents
+
+New in 0.34.0, for the API 68 types `AiAgentDefinition`, `AiAgentDefinitionVersion` and `AiAuthoringBundle`. When
+the delta adds or changes one of them, sfdt checks it before `sf` deploys or validates. Each problem names the
+component, the rule and a fix. Examples:
+
+- the manifest or the org is below API 68.0;
+- a new agent is missing its definition, a version or the bundle its version needs;
+- a version in the delta is active in the org;
+- a `Bot` or `BotVersion` is in the same delta as the definition of the same agent;
+- the agent user is not an active user of the org. Salesforce accepts such a deploy, but the agent then cannot be
+  activated.
+
+`deployment.smart.agentChecks` sets what a problem does:
+
+| Mode | What happens |
+|---|---|
+| `block` (default) | Stops with exit code `1` before anything is deployed or validated, also with `--dry-run` |
+| `warn` | Lists the problems and goes on |
+| `off` | No checks |
+
+What the org did not answer is listed as not checked and does not stop the run. [`sfdt retrofit`](/cli/retrofit)
+runs the same checks.
+
+**Publish and activate.** `--publish-agents` publishes changed draft bundles, and `--activate-agents` activates the
+highest version that was deployed or published. Both run only after a real deploy that succeeded, and need `--smart`.
+With `--dry-run`, sfdt says what it would do.
+
+```bash
+sfdt deploy --smart --publish-agents --activate-agents
+```
+
+<Callout type="warning">
+  When a publish or an activation fails, the exit code is `1` **but the metadata is already in the org**. The steps
+  after it are not tried. Each publish adds a version, so check the agent's versions before you run it again.
+</Callout>
+
+To get an agent out of an org, use [`sfdt pull --agent`](/cli/commands/metadata#sfdt-pull).
+
 ## Quick deploy after a validation
 
 After a `--dry-run` against production that passed with tests, sfdt prints the validation job id and
@@ -171,7 +214,8 @@ reads the saved advisories too.
       "downgradeTestsOnNonProd": true,
       "useRelevantTests": false,
       "assumeProd": false,
-      "overwriteGuard": "warn"
+      "overwriteGuard": "warn",
+      "agentChecks": "block"
     }
   }
 }

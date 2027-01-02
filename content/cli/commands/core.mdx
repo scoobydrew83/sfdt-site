@@ -78,6 +78,7 @@ sfdt deploy --tag --create-pr --notify         # tag, open a PR, and notify afte
 | `--tag` | Tag the release in git (`v<version>`) after a successful deploy. Interactive runs pre-select "tag after deployment"; CI runs tag and push automatically. |
 | `--create-pr` | Open a pull request from the current branch to the default branch (`defaultBranch`, default `main`) via the `gh` CLI after a successful deploy |
 | `--notify` | Send the deploy success/failure notification through `sfdt notify` (the non-interactive path now sends the success event too) |
+| `--publish-agents` / `--activate-agents` | With `--smart`: publish changed draft Agentforce bundles, and activate the deployed agent versions, after a successful deploy. See [Smart Deploy](/cli/smart-deploy#agentforce-agents) |
 | `--json` | Run without prompts and print one JSON envelope on stdout (`org`, `operation`, `validated`, `deployed`, `jobId`, `output`). A failed run is an error envelope with the same fields in `data`. Not with `--dry-run`; for `--smart --json` see [Smart Deploy](/cli/smart-deploy) |
 
 <Callout type="info">
@@ -239,13 +240,20 @@ sfdt smoke --org production
 | Option | Description |
 |---|---|
 | `--org <alias>` | Target org (defaults to `config.defaultOrg`) |
-| `--dry-run` | Preview |
+| `--dry-run` | Show what would run, and run nothing |
 
-It runs the Apex test classes named in `SFDT_SMOKE_TESTS` or `smokeTests.testClasses` with
-`sf apex run test --json` and records each test by its `FullName` and `Outcome` (a failing test
-shows its `Message`). The classes in `deployment.keyClasses` are checked against
+It runs the Apex test classes named in `SFDT_SMOKE_TESTS` or `smokeTests.testClasses` with the engine of
+[`sfdt test`](/cli/commands/testing-quality#sfdt-test) (since 0.34.0), without coverage, and lists each test
+as `[PASS]` or `[FAIL]` with its message. Results go to `logs/smoke/test-results/`, so a smoke run never
+replaces your latest `sfdt test` result. The classes in `deployment.keyClasses` are checked against
 `sf org list metadata --metadata-type ApexClass`; when that list cannot be read, the run fails as
 **Key class check** instead of reporting every class missing.
+
+**With no smoke classes configured,** a terminal is asked whether to run `RunLocalTests`. Without a terminal, or
+when the answer is no, the tests are reported as **SKIPPED**, never as passed. The exit code is still `0`, unless a
+key class is missing.
+
+`scripts/ops/smoke.sh`, which this command ran before 0.34.0, is deprecated and will be removed in a later release.
 
 ---
 

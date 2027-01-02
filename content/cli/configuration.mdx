@@ -30,7 +30,7 @@ Running `sfdt init` creates a `.sfdt/` directory in your project root. Every com
 |---|---|
 | `config.json` | Core settings: org aliases, feature flags, AI provider, coverage threshold (see below) |
 | `environments.json` | Named environments and org aliases |
-| `test-config.json` | Test classes, coverage threshold, test level, and `parallelDelay` (seconds between parallel test batches, default `1` → `SFDT_PARALLEL_DELAY`) |
+| `test-config.json` | Test classes, test suites, coverage threshold and test level. `parallelDelay` is no longer used since 0.34.0 |
 | `pull-config.json` | Metadata types to pull from the org (see [Incremental Pull](/cli/workflows/incremental-pull)) |
 | `*.local.json` | Optional environment-specific overrides — git-ignore these |
 | `cache/` | Pull delta cache (SQLite) and parked MCP results |
@@ -84,7 +84,7 @@ A representative `config.json`:
 | `changelogDir` | string | Per-package changelog directory (default `changelogs`) — project-relative only ([why](#repo-supplied-settings-that-need-an-opt-in)) |
 | `logDir` | string | CLI log directory (default `logs`) — project-relative only ([why](#repo-supplied-settings-that-need-an-opt-in)) |
 | `defaultBranch` | string | Default base branch for `deploy --create-pr` / release PRs (default `main`; a user-exported `SFDT_DEFAULT_BRANCH` wins) |
-| `smokeTests.testClasses` | array | Apex test classes run by `sfdt smoke` (reaches the script via `SFDT_SMOKE_TESTS`; a user-exported env value wins) |
+| `smokeTests.testClasses` | array | Apex test classes run by `sfdt smoke` (a user-exported `SFDT_SMOKE_TESTS` wins) |
 
 `plugins` and `pluginOptions` were **removed in 0.30.0** with the sfdt plugin system. A config that still
 has them loads, and sfdt ignores the keys — see [Plugins](/cli/plugins).
@@ -251,6 +251,7 @@ See the [MCP Server](/cli/mcp) page for details.
 | `audit.soapLoginLookbackDays` | `30` | Lookback window for the `soap-logins` check (retiring SOAP `login()` traffic) |
 | `audit.oauthFlowLookbackDays` | `30` | Lookback window for the [`oauth-flows`](/cli/commands/org-health#sfdt-audit) check (logins on the retiring OAuth username-password and user-agent flows) |
 | `audit.archiveRetentionDays` | `400` | Days that [`sfdt audit archive`](/cli/commands/org-health#the-evidence-archive-archive) keeps its day files (at least `30`) |
+| `quality.severityThreshold` | `0` | Severity, `1` (Critical) to `5` (Info), at which [`sfdt quality`](/cli/commands/testing-quality#sfdt-quality) fails; `0` is off. `--gate` does not read it |
 | `monitoring.backupDir` | `monitoring-backup` | Metadata-backup output directory. Must be a real directory inside the project and outside the package directories — see [`sfdt monitor backup`](/cli/commands/org-health#sfdt-monitor-backup) |
 | `monitoring.limitWarnThreshold` | `0.75` | Governor-limit warn threshold (0–1) |
 | `monitoring.errorLookbackDays` | `7` | Apex-error lookback window |
@@ -266,9 +267,13 @@ See the [MCP Server](/cli/mcp) page for details.
 | `docs.roleGuides` | `false` | Emit per-component role guides during `docs generate` (requires `features.ai`) |
 | `docs.roles` | `[]` | Which role guides to emit (`developer`, `admin`, `user`, `devops`); empty = all four |
 | `data.dir` | `.sfdt/data` | Data-set definition directory |
+| `data.bulk.waitMinutes` | `10` | Minutes to wait for each Bulk API job of `sfdt data` |
 | `scratch.definitionFile` | `config/project-scratch-def.json` | Scratch-org definition |
 | `scratch.durationDays` | `7` | Scratch-org lifetime |
 | `scratch.poolSize` | `0` | Pre-created scratch-org pool size |
+| `scratch.targetDevHub` | empty | Dev Hub alias for [`sfdt scratch`](/cli/commands/org-health#sfdt-scratch); empty = the Salesforce CLI's default |
+| `scratch.edition` / `scratch.snapshot` / `scratch.sourceOrg` | empty | What a scratch org is made from. Set at most one of the three |
+| `scratch.release` | empty | `preview` or `previous`, when it is not the Dev Hub's release |
 | `soql.defaultLimit` | `200` | Default row bound for [`sfdt soql query`/`sosl`](/cli/commands/metadata#sfdt-soql) when `--limit` isn't passed |
 | `soql.maxLimit` | `2000` | Hard row cap for `sfdt soql query`/`sosl` — any requested or in-query `LIMIT` above it is clamped |
 
@@ -341,7 +346,8 @@ Settings for [Smart Deploy](/cli/smart-deploy) (`sfdt deploy --smart`).
       "downgradeTestsOnNonProd": true,
       "useRelevantTests": false,
       "assumeProd": false,
-      "overwriteGuard": "warn"
+      "overwriteGuard": "warn",
+      "agentChecks": "block"
     }
   }
 }
@@ -356,6 +362,9 @@ no longer treated as if it were GA.
 `deployment.smart.overwriteGuard` (`"off"`, `"warn"` or `"block"`, default `"warn"`, since 0.31.0) says what
 to do when the org copy of a member changed since the last recorded sync. `--overwrite-guard` overrides it.
 See [Overwrite guard](/cli/smart-deploy#overwrite-guard).
+
+`deployment.smart.agentChecks` (`"block"`, `"warn"` or `"off"`, default `"block"`, since 0.34.0) says what a
+problem in Agentforce metadata does to a smart deploy. See [Agentforce agents](/cli/smart-deploy#agentforce-agents).
 
 ### `ai.headers` / `ai.headersEnv`
 

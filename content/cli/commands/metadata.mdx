@@ -106,19 +106,21 @@ sfdt pull --full      # everything the org lists, with the cache, and rebuild th
 sfdt pull --status    # show cache status (last pull time, component counts)
 sfdt pull --dry-run   # show what would be retrieved without retrieving
 sfdt pull --metadata ApexClass:MyClass --org uat   # only this metadata, from this org
+sfdt pull --agent My_Agent --org uat   # an Agentforce agent with its versions
 ```
 
 | Option | Description |
 |---|---|
 | `--metadata <Type[:Name]>` | Retrieve exactly this metadata, without the cache; repeatable |
 | `--manifest <file>` | Retrieve exactly the metadata of this `package.xml`, without the cache |
-| `--org <alias>` | With `--metadata` or `--manifest`: org to retrieve from (default `config.defaultOrg`) |
-| `--json` | With `--metadata` or `--manifest`: the files that were written, as a JSON envelope. A component the org could not give is an error |
+| `--agent <Name[#version]>` | Retrieve an Agentforce agent: its definition, its versions, their committed bundles and what the versions depend on. With `#version`, that one version. Needs API 68.0. Not together with `--metadata` or `--manifest` (since 0.34.0) |
+| `--org <alias>` | With `--metadata`, `--manifest` or `--agent`: org to retrieve from (default `config.defaultOrg`) |
+| `--json` | With `--metadata`, `--manifest` or `--agent`: the files that were written, as a JSON envelope. A component the org could not give is an error |
 
 `sfdt pull` always names the org it reads from, so the Salesforce CLI's own default org is not used.
 
 <Callout type="warning">
-  **Since 0.33.0 a pull without `--metadata` or `--manifest` stops before it retrieves, and exits `1`,** when a
+  **Since 0.33.0 a pull without `--metadata`, `--manifest` or `--agent` stops before it retrieves, and exits `1`,** when a
   file it would overwrite or delete holds uncommitted changes, or, with source tracking, when a component changed
   on both sides. It names the files. Git cannot tell for files it ignores or for files in a submodule: a pull
   overwrites those without a warning, so keep a copy of work in ignored files.

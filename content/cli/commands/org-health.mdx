@@ -378,11 +378,13 @@ sfdt docs diagram --output erd.mmd
 
 ## `sfdt data`
 
-Manages data sets via the native `sf data tree`, for seeding sandboxes and scratch orgs.
+Manages data sets for seeding sandboxes and scratch orgs: tree sets through the native `sf data tree`, and bulk
+sets (`bulk.json`) through Bulk API v2.
 
 ```bash
 sfdt data list
 sfdt data export AccountsAndContacts
+sfdt data export Seed --wait 30             # bulk set: one CSV per query
 sfdt data import AccountsAndContacts
 sfdt data load Seed --async                 # queue the Bulk API jobs and return
 sfdt data delete AccountsAndContacts --yes
@@ -391,12 +393,42 @@ sfdt data delete AccountsAndContacts --yes
 | Subcommand | Description |
 |---|---|
 | `list` | List defined data sets |
-| `export [set]` | Export records to a data set |
+| `export [set]` | Export records to a data set: a tree set as record files, a bulk set as CSV (since 0.34.0) |
 | `import [set]` | Import a data set into the org |
 | `load [set]` | Load a data set over **Bulk API v2** (insert or upsert) |
 | `delete [set]` | Delete records the set's queries match |
 
 Common options: `--org <alias>`, `--json`.
+
+`--wait <minutes>` is for `load`, and for `export` of a bulk set: how long to wait for each job (default
+`data.bulk.waitMinutes`, 10).
+
+### Export a bulk set
+
+New in 0.34.0. Give an operation in `bulk.json` a `query`, and `sfdt data export <set>` writes its records to the
+operation's `file`:
+
+```json
+{
+  "operations": [
+    {
+      "sobject": "Account",
+      "file": "accounts.csv",
+      "operation": "insert",
+      "query": "SELECT Name, Industry FROM Account WHERE Type = 'Customer'"
+    }
+  ]
+}
+```
+
+- The CSV has the fields of the query, so select what the load needs, and no `Id` for an insert. `fieldMap` is not
+  applied.
+- An operation without a `query` is skipped and its file is not touched.
+- **An export that does not finish within the wait is an error.** The earlier file stays as it was. Run it again
+  with a longer `--wait`.
+- `export` exits `1` when any operation failed; the others still run.
+
+### How `load` runs
 
 `load --async` queues each job and returns immediately: each operation reports
 `status: "queued"`, its `jobId` and the command that resumes it (`sf data import resume --job-id <id>`
@@ -448,6 +480,8 @@ Creates, deletes, lists, and pools scratch orgs.
 
 ```bash
 sfdt scratch create --alias feature-x --days 7
+sfdt scratch create --target-dev-hub team-hub --edition developer
+sfdt scratch create --snapshot nightly-base        # from a scratch org snapshot
 sfdt scratch list
 sfdt scratch delete feature-x         # asks first; --yes skips the question
 sfdt scratch pool status
@@ -463,6 +497,22 @@ sfdt scratch pool fill                # create orgs up to the configured size
 
 Options: `--alias <name>` and `--days <n>` (1–30) for `create`, `--yes` for `delete`,
 `--size <n>` for `pool fill` (overrides `scratch.poolSize`), and `--json`.
+
+Since 0.34.0 `create` and `pool fill` also take:
+
+| Option | Config default | Description |
+|---|---|---|
+| `--target-dev-hub <alias>` | `scratch.targetDevHub` | Dev Hub to create the org in (else the Salesforce CLI's default) |
+| `--edition <edition>` | `scratch.edition` | Edition, such as `developer` or `enterprise` |
+| `--snapshot <name>` | `scratch.snapshot` | Scratch org snapshot to create the org from |
+| `--source-org <orgId>` | `scratch.sourceOrg` | 15-character id of the org whose shape the new org gets |
+| `--release <name>` | `scratch.release` | `preview` or `previous`, when it is not the Dev Hub's release |
+
+**Use one of edition, snapshot and source org.** Two of the flags together are refused. Giving one of them ignores
+the config values of all three.
+
+With one of those three, a project needs no definition file. With a snapshot, the Salesforce CLI refuses a
+definition file that has `features`, `orgPreferences`, `edition`, `sourceOrg`, `settingsPath` or `releaseVersion`.
 
 ---
 
@@ -651,7 +701,7 @@ sfdt packages note ecflc --owner "Platform team" --latest 1.7.0
 
 | Subcommand | Description |
 |---|---|
-| `list` | Installed packages with versions and any notes |
+| `list` | Installed packages with versions and any notes (read with `sf package installed list`) |
 | `compare` | Version drift between two orgs |
 | `note <namespace>` | Record vendor URL, latest known version, and internal owner |
 

@@ -13,12 +13,15 @@ import { Callout } from 'nextra/components'
 
 Runs Apex tests against the configured org using the enhanced test runner. If tests fail and AI
 is enabled, sfdt offers to analyze the failures. Results land in `logs/test-results/` and the
-dashboard.
+dashboard; the files `sf` writes itself (JUnit XML, coverage) are in `logs/test-results/run_<timestamp>/`.
 
 ```bash
 sfdt test
 sfdt test --dry-run
 sfdt test --class-names AccountServiceTest,ContactTriggerTest   # run only these classes
+sfdt test --suite-names Nightly                      # run only this test suite
+sfdt test --tests AccountServiceTest.createsAccount  # run only this test method
+sfdt test --test-level RunLocalTests --org uat
 sfdt test --logic                                    # Apex + Flow tests in one pass
 sfdt test --logic --tests FooTest,FlowTesting.MyFlow --code-coverage
 sfdt test --lwc                                      # run the project's LWC (Jest) unit tests
@@ -29,11 +32,12 @@ sfdt test --lwc                                      # run the project's LWC (Je
 | `--dry-run` | Preview without running (also works with `--lwc`) |
 | `--lwc` | Run the project's LWC (Jest) unit tests locally. Prefers `npm run test:unit`, falls back to the `sfdx-lwc-jest` binary |
 | `--class-names <list>` | Run only these Apex test classes (comma-separated), overriding the configured test classes for this run. Sets `RunSpecifiedTests` for that run, even when `testConfig.testLevel` is `RunLocalTests` or `RunAllTestsInOrg`. |
+| `--suite-names <list>` | Run only these Apex test suites (comma-separated), in place of the configured classes and suites |
+| `--tests <list>` | Run only these tests (comma-separated): `Class.method`, or a class name. With `--logic`, Apex classes and Flow tests as `FlowTesting.<name>` |
+| `--test-level <level>` | `RunLocalTests` \| `RunAllTestsInOrg` \| `RunSpecifiedTests`, for this run in place of `testConfig.testLevel`. Also works with `--logic` |
 | `--logic` | Run Apex **and** Flow tests together via `sf logic run test` (Salesforce Spring '26 beta). Requires the org **"View All Data"** permission. Waits for async results. |
 | `--org <alias>` | Org to run the Apex or `--logic` tests in (default `config.defaultOrg`) |
-| `--json` | Print pass/fail counts, failures and coverage as one JSON envelope. Apex runner only: not with `--logic`, `--lwc` or `--dry-run`. A failed test, a run without tests, or results that cannot be read are an error envelope |
-| `--test-level <level>` | For `--logic`: `RunLocalTests` \| `RunAllTestsInOrg` \| `RunSpecifiedTests` |
-| `--tests <list>` | For `--logic`: comma-separated names — Apex classes and Flow tests as `FlowTesting.<name>` |
+| `--json` | Print pass/fail counts, failures and coverage as one JSON envelope. Apex runner only: not with `--logic`, `--lwc` or `--dry-run`. A failed test, a run without tests, or results that cannot be read are an error envelope. `coverage.belowThreshold` is `true` when the run is below `testConfig.coverageThreshold`, which is not an error |
 | `--category <cat>` | For `--logic`: restrict to `Apex` or `Flow` |
 | `--code-coverage` | For `--logic`: retrieve code-coverage results |
 | `--wait <minutes>` | For `--logic`: streaming wait timeout in whole minutes, ≥ 1 (default `30`; invalid values are rejected) |
@@ -43,6 +47,17 @@ sfdt test --lwc                                      # run the project's LWC (Je
   **`--legacy` and `--analyze` were removed in 0.30.0.** Use `sfdt test` for test runs, and
   `sfdt quality` and `sfdt coverage` in place of the test analyzer.
 </Callout>
+
+Since 0.34.0:
+
+- **Use one of `--class-names`, `--suite-names` and `--tests` per run.** Two of them together are refused, and so
+  is one of them with a whole-org `--test-level`.
+- **The run is one `sf apex run test` call.** `testConfig.parallelDelay` and `SFDT_PARALLEL_DELAY` no longer do
+  anything; an existing config still loads. When classes and suites are both configured, the classes run and the
+  output says that the suites were not used.
+- **Coverage below `testConfig.coverageThreshold` (default `75`) prints a warning.** It does not fail the run. Use
+  [`sfdt coverage`](#sfdt-coverage) as a gate.
+- **A run in which no test passed or failed fails,** for a whole-org level too.
 
 **AI on failure:** when tests fail and AI is available, sfdt prompts to analyze the failures —
 it checks for missing test data, SOQL governor-limit violations, null-pointer exceptions, and
@@ -78,6 +93,9 @@ sfdt quality --test-hints       # flag @IsTest classes lacking @IsTest(testFor=.
 sfdt quality --apexguru         # ApexGuru org-side analysis only
 sfdt quality --skip-apexguru    # analyzer run without the org-side check
 sfdt quality --fix-plan         # analyzer + AI fix plan
+sfdt quality --severity-threshold 2            # fail on violations of severity High or worse
+sfdt quality --rule-selector pmd:Security      # run these rules in place of the Recommended set
+sfdt quality --target force-app/main/default/classes
 sfdt quality --gate             # delta gate: fail only on new violations in changed files
 sfdt quality --output-file sfdt-quality.sarif   # extra Code Analyzer v5 output file (SARIF, HTML, CSV, …)
 ```
@@ -85,13 +103,17 @@ sfdt quality --output-file sfdt-quality.sarif   # extra Code Analyzer v5 output 
 | Option | Description |
 |---|---|
 | `--api67` | API v67 (Summer '26 user-mode-by-default) readiness scan of local Apex — flags `WITH SECURITY_ENFORCED` (no longer compiles at v67), classes with no sharing declaration, and `without sharing` classes doing DML/SOQL. Triggers are scanned too. Each file is judged by **its own** `apiVersion` (the project's `sourceApiVersion` only when a file has none), and the scan exits `1` only when an error is in a file saved at 67.0 or later. |
-| `--test-hints` | Advisory check — flags `@IsTest` classes with no `@IsTest(testFor=...)` annotation (invisible to Spring '26 `RunRelevantTests` and smart-deploy's annotation-aware widening) |
+| `--test-hints` | Advisory check — flags `@IsTest` classes with no `@IsTest(testFor=...)` annotation (invisible to Spring '26 `RunRelevantTests` and smart-deploy's annotation-aware widening). Since 0.34.0 it uses Code Analyzer's own PMD rule when v5 is installed, and sfdt's scanner otherwise; the output says which one ran |
 | `--apexguru` | Run **only** the ApexGuru org-side analysis check (honours `--json`). License/edition-gated — degrades to skipped, never an error |
 | `--skip-apexguru` | Skip the additive ApexGuru check during analyzer runs |
 | `--org <alias>` | Target org for the ApexGuru check (default: `config.defaultOrg`) |
 | `--include-fixes` | Ask **Code Analyzer v5** for actionable fixes/suggestions in the scan output (`--include-fixes --include-suggestions`); the richer output feeds `--fix-plan` |
 | `--output-file <path>` | Ask **Code Analyzer v5** for a second output file whose format follows the extension — `.sarif` for GitHub code scanning, `.html`, `.csv`, etc. (as supported by v5). The stdout/JSON contract is unchanged (the flag adds a second `--output-file` to the same scan) |
 | `--all` | Runs the code analyzer; the same as plain `sfdt quality` |
+| `--severity-threshold <n>` | Fail on violations of this severity or worse, `1` (Critical) to `5` (Info), and when the scan did not run. Default: `quality.severityThreshold`, else no threshold; `0` turns the config's threshold off for this run. With `--gate` see [below](#delta-quality-gate) |
+| `--rule-selector <selector>` | Code Analyzer rules to run in place of its Recommended set, such as `pmd:Security` or a rule name; repeatable. A selector that matches no rule gives **SKIPPED** |
+| `--target <path>` | Scan this file, folder or glob in place of the package directories; repeatable. A relative path is read from the working directory. Code Analyzer scans only what lies in the project |
+| `--config-file <path>` | Code Analyzer config for this run, in place of `code-analyzer.yml`. It goes through the same [safety check](#code-analyzer-configuration) |
 | `--fix-plan` | Send analysis output to AI for a prioritized, file-specific fix plan. Without a terminal it asks once and prints the plan; no AI session is started |
 | `--gate` | Delta quality gate — see [below](#delta-quality-gate) |
 
@@ -101,13 +123,23 @@ sfdt quality --output-file sfdt-quality.sarif   # extra Code Analyzer v5 output 
   analyzer, and `sf template generate apex class` in place of the generated stubs.
 </Callout>
 
+### What a plain run does
+
+Since 0.34.0 `sfdt quality` scans every package directory of `sfdx-project.json`, prints how many violations there
+are at each severity, and stores the result in `logs/quality-latest.json`, which the dashboard, the VS Code
+extension and the MCP `sfdt_quality` tool read.
+
+**Violations do not fail the run unless you set a threshold.** With `--severity-threshold` or
+`quality.severityThreshold`, the run exits `1` when a violation is at that severity or worse, and also when the
+scan did not run.
+
 <Callout type="info">
   **Code Analyzer v5 is the only supported engine.** The code scan runs Salesforce
   **Code Analyzer v5** (`sf code-analyzer run` — a just-in-time plugin, PMD 7 / ESLint / RetireJS,
   that auto-installs on a modern `sf` CLI). Without v5 the scan reports **SKIPPED** (never a
   fabricated clean result). Code Analyzer v5's indented, multi-line JSON results are read in
   full, so a scan with violations is never reported as PASS; output with no result is recorded as
-  **SKIPPED** ("no Code Analyzer result found in the scan output"). Install v5 manually with `sf plugins install code-analyzer` if
+  **SKIPPED** ("no Code Analyzer result found in the scan output"), and so is a scan in which no engine ran. Install v5 manually with `sf plugins install code-analyzer` if
   needed. Support for the retired v4 (`sf scanner run`) — and its `--allow-legacy-analyzer`
   opt-in — was removed at 1.0.
 </Callout>
@@ -115,10 +147,11 @@ sfdt quality --output-file sfdt-quality.sarif   # extra Code Analyzer v5 output 
 <Callout type="info">
   **ApexGuru org-side analysis (additive).** Alongside the local v5 scan, `sfdt quality` submits
   your largest non-test Apex classes (up to 10) to **ApexGuru** — Salesforce's org-side
-  performance/anti-pattern service — through the org REST API. ApexGuru is
+  performance/anti-pattern service — through the `apexguru` engine of Code Analyzer v5 (since 0.34.0), with a
+  limit of five minutes. The check never installs Code Analyzer. ApexGuru is
   **license/edition-gated** and must be enabled by an org admin, so the check degrades to
-  **skipped** (loudly — never a fabricated pass) when there's no org, no license, or the feature
-  is off, and to **warn** when analysis can't complete; it never reports an error. It is
+  **skipped** (loudly — never a fabricated pass) when there's no org, no license, no Code Analyzer, the
+  feature is off, or the analysis can't complete. Findings are a **warn**; it never reports an error. It is
   **advisory**: the `quality` exit code stays whatever the local analyzers produced. Results feed
   the `--fix-plan` context and persist to `logs/apexguru-latest.json` (trended in `sfdt history`
   as type `apexguru`).
@@ -280,8 +313,8 @@ sfdt agent-test --spec MyStudioTest --resume-attempts 2 --reruns 2 \
 
 Apex observability: manage debug **trace flags**, retrieve and **watch debug logs**, and execute
 **Anonymous Apex** — the debugging loop that complements `sfdt test` (which owns test execution).
-Debug logs go through the `sf apex` commands; trace flags use the Tooling API, since the `sf` CLI
-has no first-class trace-flag command. Every subcommand supports `--org <alias>` and `--json`.
+Debug logs and user trace flags go through the `sf apex` commands. With a Salesforce CLI older than
+2.153.5, which has no `sf apex trace`, sfdt writes the trace flag through the Tooling API. Every subcommand supports `--org <alias>` and `--json`.
 
 ```bash
 # Trace flags (mutating — they write TraceFlag records)
@@ -290,6 +323,8 @@ sfdt apex trace start --user u@x.com --duration 30
 sfdt apex trace list                           # read-only
 sfdt apex trace stop                           # delete the authenticated user's USER_DEBUG flags
 sfdt apex trace stop --all                     # delete every USER_DEBUG flag in the org
+sfdt apex trace start --class AccountService   # set the log levels of one Apex class
+sfdt apex trace stop --class AccountService
 
 # Debug logs (read-only)
 sfdt apex logs list --limit 10
@@ -300,11 +335,16 @@ sfdt apex logs watch --duration 0              # until interrupted (interactive)
 # Anonymous Apex (mutating — the code runs in the org)
 sfdt apex run --file scripts/apex/reset-flags.apex
 echo 'System.debug(UserInfo.getUserName());' | sfdt apex run
+sfdt apex run --file scripts/apex/reset-flags.apex --debug-level DETAIL
+
+# Capture (mutating — a trace flag is created and deleted)
+sfdt apex capture --org qa -- npm run e2e      # run a command, keep the debug logs it left
 ```
 
 | Option | Description |
 |---|---|
 | `trace start --user <username>` | Username to trace (default: the org's authenticated user) |
+| `trace start` / `trace stop` with `--class <name>` or `--trigger <name>` | Set or delete the log levels of one Apex class or trigger, in place of a user flag. It writes no log of its own: a user trace flag is still needed to get one |
 | `trace start --duration <minutes>` | Trace window in minutes (default `60`, capped at `1440` — the Salesforce 24 h limit) |
 | `trace start --level <developerName>` | `DebugLevel` DeveloperName. Default: the sfdt-managed `SFDT_Trace`, created on demand; any other missing name is an error — sfdt never silently invents a level you named |
 | `trace stop --user <username>` / `--all` | Whose USER_DEBUG flags to delete (default: the authenticated user), or all of them |
@@ -314,6 +354,11 @@ echo 'System.debug(UserInfo.getUserName());' | sfdt apex run
 | `logs watch --duration <seconds>` | Total watch window (default `300`; `0` = until interrupted). Bounded by default, so it is safe in CI |
 | `logs watch --max <n>` / `--no-body` | Stop after *n* new logs / report metadata without fetching bodies |
 | `run --file <path>` | Apex file to execute; without it, code is read from stdin (piped input) |
+| `run --debug-level <level>` | Level of the returned log: `NONE`, `DEBUGONLY`, `DB`, `PROFILING`, `CALLOUT` or `DETAIL` |
+| `run --category-level <Category=Level>` | Level of one log category, such as `Apex_code=FINEST`; repeatable. Not together with `--debug-level` |
+
+An active trace flag of the user wins over `--debug-level` and `--category-level`. Stop the flag to get the levels
+you asked for.
 
 <Callout type="info">
   `apex run` reports the full compile/execution diagnostics (`compiled`, `compileProblem`,
@@ -328,6 +373,37 @@ echo 'System.debug(UserInfo.getUserName());' | sfdt apex run
   is read-only. If the `sf apex` plugin is unavailable, commands fail with an actionable install
   hint (`sf plugins install @salesforce/plugin-apex`) rather than a fabricated result.
 </Callout>
+
+### Capture the logs of a command
+
+New in 0.34.0. `sfdt apex capture -- <command>` creates a trace flag for the user, runs the command, deletes the
+flag, and saves the debug logs that user produced in the meantime, with a governor-limit summary.
+
+```bash
+sfdt apex capture -- sf apex run --file scripts/apex/reset-flags.apex
+sfdt apex capture --org qa --user integration@example.com --wait 30 -- npm run e2e
+```
+
+| Option | Description |
+|---|---|
+| `-- <command>` | The command to run, started without a shell. Without `--` nothing runs |
+| `--org <alias>` | Org to capture from (default `config.defaultOrg`) |
+| `--user <username>` | Whose logs to capture (default: the org's authenticated user) |
+| `--level <developerName>` | `DebugLevel` of the flag sfdt creates (default `SFDT_Trace`) |
+| `--duration <minutes>` | Longest life of that flag (default `60`) |
+| `--wait <seconds>` | How long to wait for logs that arrive after the command ended (default `10`) |
+| `--max <n>` | Save at most this many logs (default `20`) |
+| `--json` | One JSON envelope on stdout; the command's own stdout goes to stderr |
+
+- **Where the logs go:** `logs/apex-capture/<time>-<pid>/`, with a `summary.json`. A debug log can hold record
+  data, so the files are readable by you only and the folder is git-ignored.
+- **Which logs:** everything that user did in the org while the command ran, also from another session.
+- **The exit code** is the command's own.
+- **A trace flag that was already active** is used and left alone.
+- **After Ctrl+C** the flag is still deleted. If sfdt is killed outright the flag can stay until `--duration` runs
+  out: `sfdt apex trace list` shows it and `sfdt apex trace stop` deletes it.
+
+There is no MCP tool for `capture`, because it would let an agent run any command.
 
 ---
 
