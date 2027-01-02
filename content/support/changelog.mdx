@@ -17,6 +17,53 @@ repository; this page summarizes recent highlights.
   [Extension `CHANGELOG.md`](https://github.com/scoobydrew83/sfdt/blob/main/extension/CHANGELOG.md)
 </Callout>
 
+## `@sfdt/cli` — 0.34.0
+
+Agentforce checks for smart deploys, debug logs of any command, and quality runs that can fail on a severity.
+Before you upgrade:
+
+- **`sfdt deploy --smart` stops when Agentforce metadata has a problem,** also with `--dry-run` and in
+  `sfdt retrofit`. Set `deployment.smart.agentChecks` to `warn` to only list the problems. A delta without the
+  API 68 agent types deploys as before.
+- **`sfdt quality` scans every package directory,** not only the default one, so it can report more violations.
+- **`sfdt test` fails when no test passed or failed,** for a whole-org level too. `testConfig.parallelDelay` and
+  `SFDT_PARALLEL_DELAY` no longer do anything.
+- **`sfdt smoke` says SKIPPED, not passed, when no smoke tests are configured.** The exit code is still `0`.
+  `scripts/ops/smoke.sh` is deprecated: call `sfdt smoke` instead.
+- **A `code-analyzer.yml` with `!!binary`, `!!set` or an object or list as a key is refused.**
+
+New:
+
+- **[Agentforce agents](/cli/smart-deploy#agentforce-agents):** `--publish-agents` and `--activate-agents` finish
+  the release after a smart deploy, and `sfdt pull --agent` retrieves an agent.
+- **[`sfdt apex capture -- <command>`](/cli/commands/testing-quality#capture-the-logs-of-a-command)** runs a
+  command and saves the Apex debug logs it left, with a governor-limit summary.
+- **[`sfdt quality --severity-threshold`](/cli/commands/testing-quality#sfdt-quality)** fails a run on violations,
+  and `--rule-selector`, `--target` and `--config-file` choose what is scanned.
+- **[`sfdt test --suite-names`, `--tests` and `--test-level`](/cli/commands/testing-quality#sfdt-test)** run a
+  suite, a single method or a whole-org level. A run below `testConfig.coverageThreshold` now prints a warning.
+- **[Log levels](/cli/commands/testing-quality#sfdt-apex)** for one Apex class or trigger with
+  `sfdt apex trace start --class`, and for one run with `sfdt apex run --debug-level`.
+- **[`sfdt data export` for bulk sets](/cli/commands/org-health#export-a-bulk-set)** writes the records of a query
+  as CSV.
+- **[`sfdt scratch`](/cli/commands/org-health#sfdt-scratch)** creates orgs from an edition, a snapshot, another
+  org's shape or a preview release, and in the Dev Hub you name.
+
+Fixed:
+
+- **Security: a class file name could replace the result of `sfdt quality`,** so a scan with violations passed the
+  severity threshold or showed as clean in the dashboard.
+
+## `@sfdt/extension` (Chrome) — 0.21.1
+
+Works with the same `@sfdt/cli` versions as 0.21.0. The Chrome Web Store can offer it later than this page, because
+each version is reviewed there first. 0.21.0 was not released in the store, so there its changes arrive with this
+version.
+
+- **Fixed: links to Setup open in sandboxes** and in Developer Edition, scratch, Trailhead, demo, patch and free
+  orgs. Before, they led to an address that does not exist. This covers the Flows and Process Automation Settings
+  tabs, the command palette and the quality results.
+
 ## `@sfdt/cli` — 0.33.0
 
 Git history of an org, retrofit as a pull request, and drift checks that work on production. Before you upgrade:

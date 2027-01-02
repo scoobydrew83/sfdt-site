@@ -187,7 +187,7 @@ org tools. The old `production` argument of some tools is gone.
 
 | Tool | Arguments |
 |---|---|
-| `sfdt_deploy` | `targetOrg` (req), `manifest`, `testLevel`, `testClasses`, `destructiveTiming`, `smart`, `deltaBase`, `deltaHead`, `confirmOrg`, `confirmExecution` (req) — always deploys; use `sfdt_validate` for a check-only run |
+| `sfdt_deploy` | `targetOrg` (req), `manifest`, `testLevel`, `testClasses`, `destructiveTiming`, `smart`, `deltaBase`, `deltaHead`, `publishAgents` and `activateAgents` (both need `smart: true`), `confirmOrg`, `confirmExecution` (req) — always deploys; use `sfdt_validate` for a check-only run |
 | `sfdt_quick_deploy` | `validationJobId` (req), `targetOrg` (req), `confirmOrg`, `confirmExecution` (req) |
 | `sfdt_rollback` | `org`, `manifest`, `confirmOrg`, `confirmExecution` (req) — redeploy previous manifest: deploys an archived `package.xml`; it does not restore earlier content and does not undo later deploys. For `confirmOrg` see [Who confirms a write](#who-confirms-a-write). |
 | `sfdt_retrofit` | `source` (req), `target`, `metadata`, `execute`, `includeDeletions` (removes the local components the source org does not have, in the retrofit commit; without it they are only returned as `notInSource`); real deploys require `confirmExecution` |
@@ -217,7 +217,7 @@ org tools. The old `production` argument of some tools is gone.
 | `sfdt_drift` | `org` (optional), `direction` (`pull` default, or `deploy`). `driftStatus` is `clean`, `drift` or `incomplete`; `incomplete` means that some components were not compared |
 | `sfdt_compare` | `source` (req), `target` (req) — compares names, not content (`contentCompared` is `false`) |
 | `sfdt_org_list` | The orgs the Salesforce CLI on this machine is signed in to: alias, username, kind, default flags and expiry; no tokens. Read-only. |
-| `sfdt_quality` | `fixPlan`, `apexGuru` (org-side ApexGuru check only; license-gated, degrades to skipped), `org` (target for `apexGuru`) |
+| `sfdt_quality` | `ruleSelector` (array), `severityThreshold` (`1`–`5`; a violation at or above it, or a scan that did not run, is an error; `0` = off), `fixPlan`, `apexGuru` (org-side ApexGuru check only; license-gated, degrades to skipped), `org` (target for `apexGuru`) |
 | `sfdt_logs` | `type` — `preflight` \| `drift` \| `deploy` \| `rollback` \| `quality` |
 | `sfdt_coverage` | `org` (optional) — org-wide + per-class Apex coverage. Read-only. |
 | `sfdt_scan` | `org` (optional) — full metadata inventory of the org. Read-only. |
@@ -245,14 +245,14 @@ The mutating tools here take the same `confirmExecution: true` gate as deploymen
 | `sfdt_scratch_delete` | `target` (req — alias or username), `confirmExecution` (req) |
 | `sfdt_scratch_pool_status` | Show the scratch org pool. Read-only. |
 | `sfdt_scratch_pool` | `action` (`fill`), `size`, `confirmExecution` (req) |
-| `sfdt_data_export` | `set` (req), `org` — export a configured data set to local files in the project. Read-only against the org. |
+| `sfdt_data_export` | `set` (req), `org`, `wait` (minutes, for a bulk set) — export a configured data set to local files in the project, over an earlier export. Changes no org; not offered in read-only mode. |
 | `sfdt_data_import` | `set` (req), `org`, `confirmExecution` (req) — write records to the org |
 | `sfdt_data_delete` | `set` (req), `org`, `confirmExecution` (req) — bulk-delete records in the org |
 | `sfdt_retrieve` | `metadata` or `manifest`, `org`, `confirmExecution` (req) — retrieve exactly this metadata from an org; overwrites the local files |
 | `sfdt_permissions_assign` | `parent` (req), `user` (req — username), `org`, `dryRun`, `confirmOrg`, `confirmExecution` (req) — assign a permission set to one user |
 | `sfdt_apex_trace_list` | `org` — list USER_DEBUG trace flags. Read-only. |
-| `sfdt_apex_trace` | `action` (req — `start` \| `stop`), `org`, `user`, `duration` (minutes), `debugLevel`, `all`, `confirmOrg`, `confirmExecution` (req) — start or stop USER_DEBUG trace flags |
-| `sfdt_apex_run` | `org`, `file` (project-relative path) or `apexCode` (inline), `confirmExecution` (req) — execute Anonymous Apex in the org |
+| `sfdt_apex_trace` | `action` (req — `start` \| `stop`), `org`, one of `user`, `class` and `trigger`, `duration` (minutes), `debugLevel`, `all`, `confirmOrg`, `confirmExecution` (req) — start or stop trace flags for a user, or for one Apex class or trigger |
+| `sfdt_apex_run` | `org`, `file` (project-relative path) or `apexCode` (inline), `debugLevel` or `categoryLevels` (array of `Category=Level`), `confirmOrg`, `confirmExecution` (req) — execute Anonymous Apex in the org and return its debug log |
 
 ### Org health & notifications
 
